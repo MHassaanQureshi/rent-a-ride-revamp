@@ -2,38 +2,40 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
+  ArrowLeft,
   Car,
   ChevronDown,
   LayoutDashboard,
   LogOut,
+  Menu,
   Plus,
   User as UserIcon,
-  X,
 } from "lucide-react";
 import CurrencySelector from "../CurrencySelector";
+import BottomSheet from "./BottomSheet";
 
 const EASE: [number, number, number, number] = [0.2, 0.7, 0.2, 1];
 
 export default function SiteHeader() {
   const { data: session } = useSession();
   const pathname = usePathname();
+  const router = useRouter();
   const prefersReduced = useReducedMotion();
 
   const [scrolled, setScrolled] = useState(false);
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const accountRef = useRef<HTMLDivElement | null>(null);
 
   const isHome = pathname === "/";
+  const isDetailImmersive = pathname.startsWith("/listing/") && pathname !== "/listing";
 
   useEffect(() => {
-    const onScroll = () => {
-      setScrolled(window.scrollY > 24);
-    };
+    const onScroll = () => setScrolled(window.scrollY > 24);
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
@@ -42,7 +44,7 @@ export default function SiteHeader() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        setMobileOpen(false);
+        setMenuOpen(false);
         setAccountOpen(false);
       }
     };
@@ -51,131 +53,102 @@ export default function SiteHeader() {
   }, []);
 
   useEffect(() => {
-    if (mobileOpen) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "";
-    }
-    return () => {
-      document.body.style.overflow = "";
-    };
-  }, [mobileOpen]);
-
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
+    const onClickOutside = (e: MouseEvent) => {
       if (accountRef.current && !accountRef.current.contains(e.target as Node)) {
         setAccountOpen(false);
       }
     };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    document.addEventListener("mousedown", onClickOutside);
+    return () => document.removeEventListener("mousedown", onClickOutside);
   }, []);
 
   useEffect(() => {
-    setMobileOpen(false);
+    setMenuOpen(false);
     setAccountOpen(false);
   }, [pathname]);
 
-  const solidHeader = scrolled || !isHome;
-
-  const mobileLinks = !session
-    ? [
-        { num: "01", label: "About", href: "/about" },
-        { num: "02", label: "Vehicles", href: "/listing" },
-        { num: "03", label: "Login", href: "/auth/login" },
-        { num: "04", label: "Register", href: "/auth/register" },
-      ]
-    : [
-        { num: "01", label: "About", href: "/about" },
-        { num: "02", label: "Vehicles", href: "/listing" },
-        { num: "03", label: "My Bookings", href: "/dashboard/user" },
-        ...(session.user.role === "provider"
-          ? [
-              { num: "04", label: "Provider Dashboard", href: "/dashboard/provider" },
-              { num: "05", label: "Add Vehicle", href: "/add-vehicles" },
-              { num: "06", label: "Profile", href: "/profile" },
-            ]
-          : [{ num: "04", label: "Profile", href: "/profile" }]),
-      ];
-
   return (
     <>
+      {/* Desktop Sticky Header */}
       <header
-        className={`fixed top-0 left-0 right-0 z-50 transition-[background-color,border-color] duration-300 ${
-          solidHeader
-            ? "bg-[#0D0F12]/95 border-b border-[#2C323A] backdrop-blur-sm"
-            : "bg-transparent border-b border-transparent"
+        className={`hidden md:block fixed top-0 left-0 right-0 z-50 h-[72px] transition-[background-color,border-color,box-shadow] duration-250 ${
+          scrolled
+            ? "frosted-bar border-b border-[#E5E7EB] shadow-[0_4px_16px_rgba(20,23,26,0.04)]"
+            : "bg-white border-b border-transparent"
         }`}
       >
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 h-16 sm:h-[72px] flex items-center justify-between gap-4">
-          {/* Logo */}
-          <Link
-            href="/"
-            className="flex items-center gap-2.5 text-[#F4F1EA] group shrink-0"
-          >
-            <span className="w-9 h-9 rounded-[4px] bg-[#F5C518] text-[#0D0F12] flex items-center justify-center transition-transform duration-200 group-hover:scale-105">
-              <Car className="w-5 h-5" />
+        <div className="max-w-[1440px] mx-auto px-6 lg:px-10 h-full flex items-center justify-between gap-6">
+          {/* Left: Emerald Car Mark + Fraunces Wordmark */}
+          <Link href="/" className="flex items-center gap-2.5 text-[#14171A] group shrink-0">
+            <span className="w-9 h-9 rounded-full bg-[#0F3D2E] text-white flex items-center justify-center transition-transform duration-200 group-hover:scale-105">
+              <Car className="w-4 h-4" />
             </span>
-            <span className="font-display text-xl sm:text-2xl tracking-[0.03em] uppercase leading-none">
+            <span className="font-display text-2xl tracking-[-0.015em] leading-none">
               Rent A Ride
             </span>
           </Link>
 
-          {/* Desktop Navigation */}
-          <nav
-            aria-label="Primary navigation"
-            className="hidden md:flex items-center gap-7"
-          >
+          {/* Centre: Home, About, Vehicles */}
+          <nav aria-label="Primary navigation" className="flex items-center gap-8">
+            <Link
+              href="/"
+              data-active={pathname === "/"}
+              className="nav-emerald-link text-sm font-semibold text-[#14171A] hover:text-[#0F3D2E] transition-colors"
+            >
+              Home
+            </Link>
             <Link
               href="/about"
               data-active={pathname === "/about"}
-              className="nav-dash-link text-sm font-semibold tracking-wide text-[#E6E9EE] hover:text-[#F5C518] transition-colors"
+              className="nav-emerald-link text-sm font-semibold text-[#14171A] hover:text-[#0F3D2E] transition-colors"
             >
               About
             </Link>
             <Link
               href="/listing"
               data-active={pathname.startsWith("/listing")}
-              className="nav-dash-link text-sm font-semibold tracking-wide text-[#E6E9EE] hover:text-[#F5C518] transition-colors"
+              className="nav-emerald-link text-sm font-semibold text-[#14171A] hover:text-[#0F3D2E] transition-colors"
             >
               Vehicles
             </Link>
+          </nav>
 
+          {/* Right: Currency + Auth */}
+          <div className="flex items-center gap-3 shrink-0">
             <CurrencySelector variant="header" />
 
-            <span aria-hidden="true" className="w-[1px] h-5 bg-[#2C323A]" />
-
             {!session ? (
-              <div className="flex items-center gap-5">
+              <div className="flex items-center gap-3 ml-1">
                 <Link
                   href="/auth/login"
-                  data-active={pathname === "/auth/login"}
-                  className="nav-dash-link text-sm font-semibold tracking-wide text-[#E6E9EE] hover:text-[#F5C518] transition-colors"
+                  className="min-h-[40px] px-3 flex items-center text-sm font-semibold text-[#14171A] hover:text-[#0F3D2E] transition-colors"
                 >
                   Login
                 </Link>
                 <Link
                   href="/auth/register"
-                  className="min-h-[40px] px-5 py-2 bg-[#F5C518] hover:bg-[#FFD84A] text-[#0D0F12] rounded-[4px] text-sm font-bold tracking-wide transition-colors flex items-center"
+                  className="min-h-[40px] px-5 bg-[#0F3D2E] hover:bg-[#0B2E22] text-white rounded-full text-sm font-semibold flex items-center transition-colors"
                 >
                   Register
                 </Link>
               </div>
             ) : (
-              <div ref={accountRef} className="relative">
+              <div ref={accountRef} className="relative ml-1">
                 <button
                   type="button"
                   onClick={() => setAccountOpen((v) => !v)}
                   aria-expanded={accountOpen}
                   aria-haspopup="menu"
-                  className="min-h-[40px] px-3.5 py-2 rounded-[4px] border border-[#2C323A] hover:border-[#F5C518] bg-[#161A1F] text-[#F4F1EA] text-sm font-medium flex items-center gap-2 transition-colors"
+                  className="min-h-[40px] px-4 rounded-full border border-[#E5E7EB] hover:border-[#0F3D2E] bg-white text-[#14171A] text-sm font-semibold flex items-center gap-2 transition-colors"
                 >
-                  <UserIcon className="w-4 h-4 text-[#F5C518]" />
+                  <span className="w-6 h-6 rounded-full bg-[#ECFDF5] text-[#0F3D2E] flex items-center justify-center">
+                    <UserIcon className="w-3.5 h-3.5" />
+                  </span>
                   <span className="max-w-[160px] truncate">
-                    Logged in as <strong className="font-semibold">{session.user.name}</strong>
+                    Logged in as {session.user.name}
                   </span>
                   <ChevronDown
-                    className={`w-4 h-4 text-[#A7ADB6] transition-transform duration-200 ${
+                    className={`w-4 h-4 text-[#64748B] transition-transform duration-200 ${
                       accountOpen ? "rotate-180" : ""
                     }`}
                   />
@@ -189,13 +162,13 @@ export default function SiteHeader() {
                       animate={{ opacity: 1, y: 0 }}
                       exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: 6 }}
                       transition={{ duration: 0.18, ease: EASE }}
-                      className="absolute right-0 mt-2 w-60 bg-[#0D0F12] border border-[#2C323A] rounded-[6px] shadow-2xl overflow-hidden py-1.5"
+                      className="absolute right-0 mt-2 w-60 bg-white border border-[#E5E7EB] rounded-[20px] shadow-[0_12px_30px_rgba(20,23,26,0.12)] overflow-hidden py-2"
                     >
-                      <div className="px-4 py-2 border-b border-[#2C323A] mb-1">
-                        <p className="text-[11px] uppercase tracking-widest text-[#A7ADB6]">
+                      <div className="px-4 py-2.5 border-b border-[#E5E7EB] mb-1">
+                        <p className="text-[11px] font-bold uppercase tracking-widest text-[#64748B]">
                           {session.user.role}
                         </p>
-                        <p className="text-sm font-semibold text-[#F4F1EA] truncate">
+                        <p className="text-sm font-semibold text-[#14171A] truncate">
                           {session.user.email}
                         </p>
                       </div>
@@ -203,9 +176,9 @@ export default function SiteHeader() {
                       <Link
                         href="/dashboard/user"
                         role="menuitem"
-                        className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-[#E6E9EE] hover:bg-[#161A1F] hover:text-[#F5C518] transition-colors"
+                        className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-medium text-[#14171A] hover:bg-[#F6F5F2] hover:text-[#0F3D2E] transition-colors"
                       >
-                        <LayoutDashboard className="w-4 h-4" />
+                        <LayoutDashboard className="w-4 h-4 text-[#64748B]" />
                         My Bookings
                       </Link>
 
@@ -214,17 +187,17 @@ export default function SiteHeader() {
                           <Link
                             href="/dashboard/provider"
                             role="menuitem"
-                            className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-[#E6E9EE] hover:bg-[#161A1F] hover:text-[#F5C518] transition-colors"
+                            className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-medium text-[#14171A] hover:bg-[#F6F5F2] hover:text-[#0F3D2E] transition-colors"
                           >
-                            <LayoutDashboard className="w-4 h-4" />
+                            <LayoutDashboard className="w-4 h-4 text-[#64748B]" />
                             Provider Dashboard
                           </Link>
                           <Link
                             href="/add-vehicles"
                             role="menuitem"
-                            className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-[#E6E9EE] hover:bg-[#161A1F] hover:text-[#F5C518] transition-colors"
+                            className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-medium text-[#14171A] hover:bg-[#F6F5F2] hover:text-[#0F3D2E] transition-colors"
                           >
-                            <Plus className="w-4 h-4" />
+                            <Plus className="w-4 h-4 text-[#64748B]" />
                             Add Vehicle
                           </Link>
                         </>
@@ -233,19 +206,19 @@ export default function SiteHeader() {
                       <Link
                         href="/profile"
                         role="menuitem"
-                        className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-[#E6E9EE] hover:bg-[#161A1F] hover:text-[#F5C518] transition-colors"
+                        className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-medium text-[#14171A] hover:bg-[#F6F5F2] hover:text-[#0F3D2E] transition-colors"
                       >
-                        <UserIcon className="w-4 h-4" />
+                        <UserIcon className="w-4 h-4 text-[#64748B]" />
                         Profile
                       </Link>
 
-                      <div className="my-1 border-t border-dashed border-[#2C323A]" />
+                      <div className="my-1 border-t border-[#E5E7EB]" />
 
                       <button
                         type="button"
                         role="menuitem"
                         onClick={() => signOut({ callbackUrl: "/" })}
-                        className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-[#FFABA0] hover:bg-[#C2412D]/20 transition-colors text-left"
+                        className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-[#DC2626] hover:bg-[#FEE2E2]/50 transition-colors text-left"
                       >
                         <LogOut className="w-4 h-4" />
                         Sign Out
@@ -255,119 +228,149 @@ export default function SiteHeader() {
                 </AnimatePresence>
               </div>
             )}
-          </nav>
-
-          {/* Mobile Menu Toggle (two short road-dash lines) */}
-          <button
-            type="button"
-            onClick={() => setMobileOpen(true)}
-            aria-label="Open menu"
-            aria-expanded={mobileOpen}
-            aria-controls="mobile-nav-panel"
-            className="md:hidden min-h-[44px] min-w-[44px] px-3 flex items-center gap-2 text-[#F4F1EA] hover:text-[#F5C518] transition-colors"
-          >
-            <span className="poster-kicker">Menu</span>
-            <span aria-hidden="true" className="flex flex-col gap-1.5 w-6">
-              <span className="block h-[2px] w-full bg-[#F5C518]" />
-              <span className="block h-[2px] w-4 ml-auto bg-[#F4F1EA]" />
-            </span>
-          </button>
+          </div>
         </div>
       </header>
 
-      {/* Mobile Full-Screen Tarmac Panel */}
-      <AnimatePresence>
-        {mobileOpen && (
-          <motion.div
-            id="mobile-nav-panel"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Mobile menu"
-            initial={prefersReduced ? { opacity: 0 } : { y: "-100%" }}
-            animate={prefersReduced ? { opacity: 1 } : { y: 0 }}
-            exit={prefersReduced ? { opacity: 0 } : { y: "-100%" }}
-            transition={{ duration: 0.32, ease: EASE }}
-            className="fixed inset-0 z-[70] bg-[#0D0F12] text-[#F4F1EA] flex flex-col px-6 py-5 overflow-y-auto md:hidden"
+      {/* Mobile Compact Top Bar (hidden on immersive vehicle details which has floating overlay buttons) */}
+      {!isDetailImmersive && (
+        <header
+          className={`md:hidden fixed top-0 left-0 right-0 z-50 h-14 px-4 flex items-center justify-between transition-[background-color,border-color] duration-200 ${
+            scrolled
+              ? "frosted-bar border-b border-[#E5E7EB]"
+              : "bg-white border-b border-transparent"
+          }`}
+        >
+          {isHome ? (
+            <button
+              type="button"
+              onClick={() => setMenuOpen(true)}
+              aria-label="Open menu"
+              className="w-11 h-11 rounded-full bg-[#F6F5F2] text-[#14171A] flex items-center justify-center active:scale-95 transition-transform"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => router.back()}
+              aria-label="Go back"
+              className="w-11 h-11 rounded-full bg-[#F6F5F2] text-[#14171A] flex items-center justify-center active:scale-95 transition-transform"
+            >
+              <ArrowLeft className="w-5 h-5" />
+            </button>
+          )}
+
+          <Link href="/" className="font-display text-xl text-[#14171A] tracking-[-0.015em]">
+            Rent A Ride
+          </Link>
+
+          <Link
+            href={session ? "/profile" : "/auth/login"}
+            aria-label={session ? "Profile" : "Login"}
+            className="w-11 h-11 rounded-full bg-[#F6F5F2] text-[#14171A] flex items-center justify-center active:scale-95 transition-transform"
           >
-            <div className="flex items-center justify-between pb-5 border-b border-[#2C323A]">
-              <Link
-                href="/"
-                onClick={() => setMobileOpen(false)}
-                className="flex items-center gap-2.5"
-              >
-                <span className="w-9 h-9 rounded-[4px] bg-[#F5C518] text-[#0D0F12] flex items-center justify-center">
-                  <Car className="w-5 h-5" />
-                </span>
-                <span className="font-display text-2xl uppercase leading-none">
-                  Rent A Ride
-                </span>
-              </Link>
+            <UserIcon className="w-5 h-5" />
+          </Link>
+        </header>
+      )}
+
+      {/* Mobile Menu Bottom Sheet */}
+      <BottomSheet
+        open={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        kicker="Menu"
+        title="Rent A Ride"
+      >
+        <div className="space-y-2">
+          {session && (
+            <div className="bg-[#F6F5F2] rounded-[16px] p-4 mb-3">
+              <p className="text-[11px] font-bold uppercase tracking-widest text-[#64748B]">
+                Logged in as
+              </p>
+              <p className="text-base font-bold text-[#14171A] mt-0.5">{session.user.name}</p>
+              <p className="text-xs font-semibold text-[#0F3D2E] capitalize">{session.user.role}</p>
+            </div>
+          )}
+
+          <CurrencySelector variant="mobile" />
+
+          <div className="divide-y divide-[#E5E7EB]">
+            <Link
+              href="/about"
+              onClick={() => setMenuOpen(false)}
+              className="flex items-center justify-between py-4 text-base font-semibold text-[#14171A]"
+            >
+              About
+            </Link>
+            <Link
+              href="/listing"
+              onClick={() => setMenuOpen(false)}
+              className="flex items-center justify-between py-4 text-base font-semibold text-[#14171A]"
+            >
+              Vehicles
+            </Link>
+            <Link
+              href="/contact"
+              onClick={() => setMenuOpen(false)}
+              className="flex items-center justify-between py-4 text-base font-semibold text-[#14171A]"
+            >
+              Contact / Help
+            </Link>
+            {session?.user?.role === "provider" && (
+              <>
+                <Link
+                  href="/dashboard/provider"
+                  onClick={() => setMenuOpen(false)}
+                  className="flex items-center justify-between py-4 text-base font-semibold text-[#0F3D2E]"
+                >
+                  Provider Dashboard
+                </Link>
+                <Link
+                  href="/add-vehicles"
+                  onClick={() => setMenuOpen(false)}
+                  className="flex items-center justify-between py-4 text-base font-semibold text-[#0F3D2E]"
+                >
+                  Add Vehicle
+                </Link>
+              </>
+            )}
+          </div>
+
+          <div className="pt-4 space-y-2.5">
+            {!session ? (
+              <>
+                <Link
+                  href="/auth/register"
+                  onClick={() => setMenuOpen(false)}
+                  className="w-full min-h-[48px] bg-[#0F3D2E] text-white rounded-[16px] font-semibold text-sm flex items-center justify-center"
+                >
+                  Register
+                </Link>
+                <Link
+                  href="/auth/login"
+                  onClick={() => setMenuOpen(false)}
+                  className="w-full min-h-[48px] border border-[#0F3D2E] text-[#0F3D2E] rounded-[16px] font-semibold text-sm flex items-center justify-center"
+                >
+                  Login
+                </Link>
+              </>
+            ) : (
               <button
                 type="button"
-                onClick={() => setMobileOpen(false)}
-                aria-label="Close menu"
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center border border-[#2C323A] rounded-[4px] text-[#F4F1EA] hover:border-[#F5C518] transition-colors"
+                onClick={() => {
+                  setMenuOpen(false);
+                  signOut({ callbackUrl: "/" });
+                }}
+                className="w-full min-h-[48px] bg-[#FEE2E2] text-[#DC2626] rounded-[16px] font-semibold text-sm flex items-center justify-center gap-2"
               >
-                <X className="w-5 h-5" />
+                <LogOut className="w-4 h-4" />
+                Sign Out
               </button>
-            </div>
-
-            {session && (
-              <div className="py-4 border-b border-dashed border-[#2C323A]">
-                <p className="poster-kicker text-[#A7ADB6]">Logged in as</p>
-                <p className="text-lg font-bold text-[#F4F1EA] mt-1">{session.user.name}</p>
-                <p className="text-xs uppercase tracking-widest text-[#F5C518] mt-0.5">
-                  {session.user.role}
-                </p>
-              </div>
             )}
-
-            <CurrencySelector variant="mobile" className="mt-2" />
-
-            <nav className="flex-1 py-6 flex flex-col divide-y divide-[#2C323A]">
-              {mobileLinks.map((item, idx) => (
-                <motion.div
-                  key={item.href}
-                  initial={prefersReduced ? false : { y: 20, opacity: 0 }}
-                  animate={{ y: 0, opacity: 1 }}
-                  transition={{
-                    duration: 0.3,
-                    delay: prefersReduced ? 0 : 0.1 + idx * 0.06,
-                    ease: EASE,
-                  }}
-                >
-                  <Link
-                    href={item.href}
-                    onClick={() => setMobileOpen(false)}
-                    className="flex items-baseline gap-4 py-5 group"
-                  >
-                    <span className="poster-kicker text-[#F5C518]">{item.num}</span>
-                    <span className="font-display text-4xl uppercase tracking-wide text-[#F4F1EA] group-hover:text-[#F5C518] transition-colors">
-                      {item.label}
-                    </span>
-                  </Link>
-                </motion.div>
-              ))}
-            </nav>
-
-            {session && (
-              <div className="pt-4 border-t border-[#2C323A]">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileOpen(false);
-                    signOut({ callbackUrl: "/" });
-                  }}
-                  className="w-full min-h-[48px] bg-[#C2412D] hover:bg-[#A63523] text-[#F4F1EA] rounded-[6px] font-bold flex items-center justify-center gap-2 transition-colors"
-                >
-                  <LogOut className="w-4 h-4" />
-                  Sign Out
-                </button>
-              </div>
-            )}
-          </motion.div>
-        )}
-      </AnimatePresence>
+          </div>
+        </div>
+      </BottomSheet>
     </>
   );
 }

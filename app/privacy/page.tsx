@@ -8,33 +8,29 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   return (
-    <div className="w-full overflow-x-clip">
-      <section className="bg-[#0D0F12] text-[#F4F1EA] pt-28 md:pt-36 pb-16">
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10">
+    <div className="w-full bg-white text-[#14171A] pt-24 md:pt-32 pb-16 md:pb-24 px-4 sm:px-6">
+      <div className="max-w-3xl mx-auto">
+        <div className="text-center mb-10">
           <ScrollReveal>
-            <p className="poster-kicker text-[#F5C518] mb-3">Legal</p>
+            <p className="showroom-kicker mb-2">Legal</p>
           </ScrollReveal>
           <ScrollReveal variant="mask">
-            <h1 className="poster-h1 text-[#F4F1EA]">Privacy Policy</h1>
+            <h1 className="showroom-h1 text-[#14171A]">Privacy Policy</h1>
           </ScrollReveal>
         </div>
-      </section>
 
-      <section className="bg-[#F4F1EA] text-[#111418] py-16 md:py-24">
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-10">
-          <div className="bg-white border border-dashed border-[#D8D2C4] rounded-[6px] p-8 sm:p-10">
-            <p className="poster-kicker text-[#5B616B] mb-3">Placeholder</p>
-            <h2 className="poster-h3 text-[#111418] mb-4">
-              Content to be provided by the owner
-            </h2>
-            <p className="text-base text-[#5B616B] leading-relaxed">
-              The official Privacy Policy describing how account details and uploaded booking
-              documents are handled and retained will be published here once supplied by the
-              owner.
-            </p>
-          </div>
+        <div className="bg-[#F6F5F2] border border-[#E5E7EB] rounded-[24px] p-8 sm:p-10">
+          <p className="showroom-kicker mb-2">Placeholder</p>
+          <h2 className="showroom-h3 text-[#14171A] mb-3">
+            Content to be provided by the owner
+          </h2>
+          <p className="text-base text-[#64748B] leading-relaxed">
+            The official Privacy Policy describing how account details and uploaded booking
+            documents are handled and retained will be published here once supplied by the
+            owner.
+          </p>
         </div>
-      </section>
+      </div>
     </div>
   );
 }

@@ -22,6 +22,23 @@ interface VehicleDoc {
   provider_id: string;
 }
 
+function StateCard({ title, body }: { title: string; body: string }) {
+  return (
+    <div className="min-h-[80vh] bg-white text-[#14171A] pt-24 pb-20 px-4 flex items-center justify-center">
+      <div className="max-w-md w-full bg-[#F6F5F2] border border-[#E5E7EB] rounded-[28px] p-10 text-center">
+        <h1 className="showroom-h3 text-[#14171A] mb-2">{title}</h1>
+        <p className="text-sm text-[#64748B] mb-6">{body}</p>
+        <Link
+          href="/listing"
+          className="min-h-[46px] px-6 bg-[#0F3D2E] text-white rounded-full text-sm font-semibold inline-flex items-center"
+        >
+          Back to Vehicles
+        </Link>
+      </div>
+    </div>
+  );
+}
+
 export default async function BookingsDetailPage({
   params,
 }: {
@@ -31,17 +48,10 @@ export default async function BookingsDetailPage({
 
   if (!isValidObjectId(id)) {
     return (
-      <div className="min-h-[80vh] bg-[#0D0F12] text-[#F4F1EA] pt-28 pb-20 px-4 flex items-center justify-center">
-        <div className="max-w-md w-full bg-[#161A1F] border border-[#2C323A] rounded-[6px] p-10 text-center">
-          <h1 className="poster-h3 mb-3">Vehicle not found</h1>
-          <Link
-            href="/listing"
-            className="min-h-[44px] px-6 bg-[#F5C518] text-[#0D0F12] rounded-[6px] text-sm font-bold inline-flex items-center"
-          >
-            Back to Vehicles
-          </Link>
-        </div>
-      </div>
+      <StateCard
+        title="Vehicle not found"
+        body="The booking link may be invalid or the vehicle was removed."
+      />
     );
   }
 
@@ -78,37 +88,19 @@ export default async function BookingsDetailPage({
 
   if (dbFailed) {
     return (
-      <div className="min-h-[80vh] bg-[#0D0F12] text-[#F4F1EA] pt-28 pb-20 px-4 flex items-center justify-center">
-        <div className="max-w-md w-full bg-[#161A1F] border border-[#2C323A] rounded-[6px] p-10 text-center">
-          <p className="poster-kicker text-[#C2412D] mb-2">Service unavailable</p>
-          <h1 className="poster-h3 mb-3">Unable to load booking page</h1>
-          <p className="text-sm text-[#A7ADB6] mb-6">
-            The database could not be reached. Please try again later.
-          </p>
-          <Link
-            href="/listing"
-            className="min-h-[44px] px-6 bg-[#F5C518] text-[#0D0F12] rounded-[6px] text-sm font-bold inline-flex items-center"
-          >
-            Back to Vehicles
-          </Link>
-        </div>
-      </div>
+      <StateCard
+        title="Unable to load booking page"
+        body="The database could not be reached. Please try again later."
+      />
     );
   }
 
   if (!vehicleData) {
     return (
-      <div className="min-h-[80vh] bg-[#0D0F12] text-[#F4F1EA] pt-28 pb-20 px-4 flex items-center justify-center">
-        <div className="max-w-md w-full bg-[#161A1F] border border-[#2C323A] rounded-[6px] p-10 text-center">
-          <h1 className="poster-h3 mb-3">Vehicle not found</h1>
-          <Link
-            href="/listing"
-            className="min-h-[44px] px-6 bg-[#F5C518] text-[#0D0F12] rounded-[6px] text-sm font-bold inline-flex items-center"
-          >
-            Back to Vehicles
-          </Link>
-        </div>
-      </div>
+      <StateCard
+        title="Vehicle not found"
+        body="This vehicle may have been removed by its provider."
+      />
     );
   }
 

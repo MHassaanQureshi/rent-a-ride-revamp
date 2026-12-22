@@ -16,13 +16,38 @@ interface VehicleDoc {
   description: string;
   price: number;
   image: string[];
+  city?: string;
   Vehicletype?: string;
   fromavailabilityDate: string;
   toavailabilityDate: string;
   availability: string;
-  bookedfromDate?: string;
-  bookedtillDate?: string;
   provider_id: string;
+}
+
+function StateCard({
+  kicker,
+  title,
+  body,
+}: {
+  kicker: string;
+  title: string;
+  body: string;
+}) {
+  return (
+    <div className="min-h-[78vh] bg-white text-[#14171A] pt-24 pb-20 px-4 flex items-center justify-center">
+      <div className="max-w-md w-full bg-[#F6F5F2] border border-[#E5E7EB] rounded-[28px] p-10 text-center">
+        <p className="showroom-kicker mb-2">{kicker}</p>
+        <h1 className="showroom-h3 text-[#14171A] mb-2">{title}</h1>
+        <p className="text-sm text-[#64748B] mb-6">{body}</p>
+        <Link
+          href="/listing"
+          className="min-h-[46px] px-6 bg-[#0F3D2E] hover:bg-[#0B2E22] text-white rounded-full text-sm font-semibold inline-flex items-center justify-center transition-colors"
+        >
+          Back to Vehicles
+        </Link>
+      </div>
+    </div>
+  );
 }
 
 export default async function VehiclePage({
@@ -34,21 +59,11 @@ export default async function VehiclePage({
 
   if (!isValidObjectId(id)) {
     return (
-      <div className="min-h-[80vh] bg-[#0D0F12] text-[#F4F1EA] pt-28 pb-20 px-4 flex items-center justify-center">
-        <div className="max-w-md w-full bg-[#161A1F] border border-[#2C323A] rounded-[6px] p-10 text-center">
-          <p className="poster-kicker text-[#F5C518] mb-2">Vehicles</p>
-          <h1 className="poster-h3 mb-3">Vehicle not found</h1>
-          <p className="text-sm text-[#A7ADB6] mb-6">
-            The vehicle link may be invalid or no longer listed.
-          </p>
-          <Link
-            href="/listing"
-            className="min-h-[44px] px-6 bg-[#F5C518] text-[#0D0F12] rounded-[6px] text-sm font-bold inline-flex items-center"
-          >
-            Back to Vehicles
-          </Link>
-        </div>
-      </div>
+      <StateCard
+        kicker="Vehicles"
+        title="Vehicle not found"
+        body="The vehicle link may be invalid or no longer listed."
+      />
     );
   }
 
@@ -85,49 +100,23 @@ export default async function VehiclePage({
 
   if (dbFailed) {
     return (
-      <div className="min-h-[80vh] bg-[#0D0F12] text-[#F4F1EA] pt-28 pb-20 px-4 flex items-center justify-center">
-        <div className="max-w-md w-full bg-[#161A1F] border border-[#2C323A] rounded-[6px] p-10 text-center">
-          <p className="poster-kicker text-[#C2412D] mb-2">Service unavailable</p>
-          <h1 className="poster-h3 mb-3">Unable to load vehicle right now</h1>
-          <p className="text-sm text-[#A7ADB6] mb-6">
-            The database could not be reached. Please try again later.
-          </p>
-          <Link
-            href="/listing"
-            className="min-h-[44px] px-6 bg-[#F5C518] text-[#0D0F12] rounded-[6px] text-sm font-bold inline-flex items-center"
-          >
-            Back to Vehicles
-          </Link>
-        </div>
-      </div>
+      <StateCard
+        kicker="Service unavailable"
+        title="Unable to load vehicle right now"
+        body="The database could not be reached. Please try again later."
+      />
     );
   }
 
   if (!car) {
     return (
-      <div className="min-h-[80vh] bg-[#0D0F12] text-[#F4F1EA] pt-28 pb-20 px-4 flex items-center justify-center">
-        <div className="max-w-md w-full bg-[#161A1F] border border-[#2C323A] rounded-[6px] p-10 text-center">
-          <p className="poster-kicker text-[#F5C518] mb-2">Vehicles</p>
-          <h1 className="poster-h3 mb-3">Vehicle not found</h1>
-          <p className="text-sm text-[#A7ADB6] mb-6">
-            This vehicle may have been removed by its provider.
-          </p>
-          <Link
-            href="/listing"
-            className="min-h-[44px] px-6 bg-[#F5C518] text-[#0D0F12] rounded-[6px] text-sm font-bold inline-flex items-center"
-          >
-            Back to Vehicles
-          </Link>
-        </div>
-      </div>
+      <StateCard
+        kicker="Vehicles"
+        title="Vehicle not found"
+        body="This vehicle may have been removed by its provider."
+      />
     );
   }
 
-  return (
-    <CarCard
-      vehicle={car}
-      providername={providerName}
-      bookedRanges={bookedRanges}
-    />
-  );
+  return <CarCard vehicle={car} providername={providerName} bookedRanges={bookedRanges} />;
 }

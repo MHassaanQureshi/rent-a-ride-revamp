@@ -9,7 +9,7 @@ export default function Signout({ className = "" }: { className?: string }) {
     <button
       type="button"
       onClick={() => signOut({ callbackUrl: "/" })}
-      className={`w-full min-h-[44px] px-4 py-2.5 bg-[#C2412D] hover:bg-[#A63523] text-[#F4F1EA] rounded-[6px] text-sm font-bold flex items-center justify-center gap-2 transition-colors ${className}`}
+      className={`w-full min-h-[44px] px-4 py-2.5 bg-[#FEE2E2] hover:bg-[#DC2626] text-[#DC2626] hover:text-white rounded-full text-sm font-semibold flex items-center justify-center gap-2 transition-colors ${className}`}
     >
       <LogOut className="w-4 h-4" />
       Sign Out

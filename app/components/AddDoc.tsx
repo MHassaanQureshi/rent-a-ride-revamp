@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Upload, X } from "lucide-react";
+import BottomSheet from "./motion/BottomSheet";
 import { useToast } from "./ToastProvider";
 
 interface AddSlipProps {
@@ -90,42 +90,56 @@ export default function AddSlip({ booking_id, Vehicle_id, onUploaded }: AddSlipP
   };
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger className="min-h-[42px] px-4 py-2 bg-[#F5C518] hover:bg-[#FFD84A] text-[#0D0F12] rounded-[4px] text-xs font-bold uppercase tracking-wider inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer">
-        <Upload className="w-3.5 h-3.5" />
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="w-full sm:w-auto min-h-[44px] px-5 bg-[#0F3D2E] hover:bg-[#0B2E22] text-white rounded-full text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors"
+      >
+        <Upload className="w-4 h-4" />
         Upload Documents
-      </PopoverTrigger>
-      <PopoverContent className="w-80 bg-[#F4F1EA] text-[#111418] border border-[#D8D2C4] rounded-[6px] p-4 shadow-xl">
+      </button>
+
+      <BottomSheet
+        open={open}
+        onClose={() => setOpen(false)}
+        kicker="Payment Verification"
+        title="Upload Documents"
+        maxWidthClass="md:max-w-md"
+      >
         <form onSubmit={handleSubmit} className="space-y-4">
-          <p className="text-xs font-medium leading-relaxed bg-[#0D0F12] text-[#F4F1EA] p-3 rounded-[4px]">
+          <p className="text-sm leading-relaxed bg-[#F6F5F2] border border-[#E5E7EB] text-[#14171A] p-4 rounded-[14px]">
             Please upload the 50% paid slip, driving License and Identity card Image Front and back
           </p>
 
-          <input
-            type="file"
-            multiple
-            accept="image/png,image/jpeg,image/webp"
-            onChange={handleFiles}
-            className="w-full text-xs file:mr-3 file:py-1.5 file:px-3 file:rounded-[4px] file:border-0 file:bg-[#0D0F12] file:text-[#F4F1EA] file:font-semibold"
-            required={images.length === 0}
-          />
+          <label className="w-full min-h-[52px] px-4 rounded-[14px] border-2 border-dashed border-[#E5E7EB] hover:border-[#0F3D2E] bg-white text-sm font-semibold text-[#0F3D2E] flex items-center justify-center gap-2 cursor-pointer transition-colors">
+            <Upload className="w-4 h-4" />
+            Choose images
+            <input
+              type="file"
+              multiple
+              accept="image/png,image/jpeg,image/webp"
+              onChange={handleFiles}
+              className="hidden"
+            />
+          </label>
 
           {previews.length > 0 && (
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-3 gap-2.5">
               {previews.map((src, i) => (
                 <div key={i} className="relative">
                   <img
                     src={src}
                     alt={`Document preview ${i + 1}`}
-                    className="w-full h-16 object-cover rounded-[3px] border border-[#D8D2C4]"
+                    className="w-full h-20 object-cover rounded-[12px] border border-[#E5E7EB]"
                   />
                   <button
                     type="button"
                     onClick={() => removeFile(i)}
                     aria-label="Remove file"
-                    className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-[#C2412D] text-white flex items-center justify-center"
+                    className="absolute -top-1.5 -right-1.5 w-6 h-6 rounded-full bg-[#DC2626] text-white flex items-center justify-center shadow"
                   >
-                    <X className="w-3 h-3" />
+                    <X className="w-3.5 h-3.5" />
                   </button>
                 </div>
               ))}
@@ -135,12 +149,12 @@ export default function AddSlip({ booking_id, Vehicle_id, onUploaded }: AddSlipP
           <button
             type="submit"
             disabled={submitting || images.length === 0}
-            className="w-full min-h-[40px] bg-[#1F7A4D] hover:bg-[#175C3A] text-[#F4F1EA] rounded-[4px] text-xs font-bold uppercase tracking-wider disabled:opacity-50 transition-colors"
+            className="w-full min-h-[50px] bg-[#0F3D2E] hover:bg-[#0B2E22] text-white rounded-full text-sm font-semibold disabled:opacity-50 transition-colors"
           >
-            {submitting ? "Uploading..." : "Submit"}
+            {submitting ? "Uploading..." : "Upload"}
           </button>
         </form>
-      </PopoverContent>
-    </Popover>
+      </BottomSheet>
+    </>
   );
 }

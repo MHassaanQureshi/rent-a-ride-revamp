@@ -11,14 +11,20 @@ import {
 interface BookingTimelineProps {
   status: string;
   hasDocuments?: boolean;
+  overdueAt?: string;
   overdueFlaggedAt?: string;
+  providerReceivedBackAt?: string;
+  hadDamage?: boolean;
   hadIssue?: boolean;
 }
 
 export default function BookingTimeline({
   status,
   hasDocuments = false,
+  overdueAt,
   overdueFlaggedAt,
+  providerReceivedBackAt,
+  hadDamage = false,
   hadIssue = false,
 }: BookingTimelineProps) {
   const s = normalizeBookingStatus(status);
@@ -27,7 +33,7 @@ export default function BookingTimeline({
 
   if (declined || cancelled) {
     return (
-      <div className="py-3 px-4 rounded-[6px] border border-[#C2412D]/40 bg-[#C2412D]/10 text-[#9A3120] text-sm font-medium">
+      <div className="py-3 px-4 rounded-[14px] border border-[#DC2626]/25 bg-[#FEE2E2] text-[#991B1B] text-sm font-medium">
         Booking {declined ? "declined by provider" : "cancelled"} — no further steps required.
       </div>
     );
@@ -39,19 +45,18 @@ export default function BookingTimeline({
     { key: "documents", label: "Docs uploaded" },
     { key: "confirmed", label: "Confirmed" },
     { key: "received", label: "Received" },
-    { key: "active", label: "Active / In Use" },
+    { key: "active", label: "Active" },
   ];
 
-  if (s === BOOKING_STATUSES.OVERDUE || Boolean(overdueFlaggedAt)) {
+  if (s === BOOKING_STATUSES.OVERDUE || Boolean(overdueAt || overdueFlaggedAt)) {
     steps.push({ key: "overdue", label: "Overdue", warn: true });
   }
 
   steps.push({ key: "returned", label: "Returned" });
+  steps.push({ key: "owner_confirm", label: "Owner check" });
 
-  if (s === BOOKING_STATUSES.FLAGGED_ISSUE || hadIssue) {
-    steps.push({ key: "flagged", label: "Flagged Issue", warn: true });
-  } else {
-    steps.push({ key: "clearance", label: "Clearance" });
+  if (s === BOOKING_STATUSES.DAMAGED || hadDamage || hadIssue) {
+    steps.push({ key: "damaged", label: "Damaged / Review", warn: true });
   }
 
   steps.push({ key: "completed", label: "Completed" });
@@ -72,9 +77,9 @@ export default function BookingTimeline({
       case BOOKING_STATUSES.OVERDUE:
         return "overdue";
       case BOOKING_STATUSES.RETURNED:
-        return "returned";
-      case BOOKING_STATUSES.FLAGGED_ISSUE:
-        return "flagged";
+        return providerReceivedBackAt ? "owner_confirm" : "returned";
+      case BOOKING_STATUSES.DAMAGED:
+        return "damaged";
       case BOOKING_STATUSES.COMPLETED:
         return "completed";
       default:
@@ -89,7 +94,7 @@ export default function BookingTimeline({
   );
 
   return (
-    <ol className="flex flex-col md:flex-row md:items-start gap-2.5 md:gap-0 w-full overflow-x-auto pb-1">
+    <ol className="flex flex-col md:flex-row md:items-start gap-2.5 md:gap-0 w-full overflow-x-auto no-scrollbar pb-1">
       {steps.map((step, idx) => {
         const isCompletedAll = s === BOOKING_STATUSES.COMPLETED;
         const done = isCompletedAll || idx < currentIdx;
@@ -98,13 +103,13 @@ export default function BookingTimeline({
         return (
           <li
             key={step.key}
-            className="flex md:flex-col md:flex-1 items-center gap-2.5 md:gap-1.5 relative min-w-[72px]"
+            className="flex md:flex-col md:flex-1 items-center gap-2.5 md:gap-1.5 relative min-w-[68px]"
           >
             {idx < steps.length - 1 && (
               <span
                 aria-hidden="true"
                 className={`hidden md:block absolute top-3 left-1/2 w-full h-[2px] ${
-                  done ? "bg-[#F5C518]" : "bg-[#D8D2C4]"
+                  done ? "bg-[#0F3D2E]" : "bg-[#E5E7EB]"
                 }`}
               />
             )}
@@ -112,14 +117,14 @@ export default function BookingTimeline({
             <span
               className={`relative z-10 w-6 h-6 shrink-0 rounded-full flex items-center justify-center text-[10px] font-bold border ${
                 active && step.warn
-                  ? "bg-[#C2412D] border-[#C2412D] text-[#F4F1EA]"
+                  ? "bg-[#DC2626] border-[#DC2626] text-white"
                   : done && step.warn
-                  ? "bg-[#D98A1F] border-[#D98A1F] text-[#0D0F12]"
+                  ? "bg-[#D97706] border-[#D97706] text-white"
                   : done
-                  ? "bg-[#1F7A4D] border-[#1F7A4D] text-[#F4F1EA]"
+                  ? "bg-[#059669] border-[#059669] text-white"
                   : active
-                  ? "bg-[#F5C518] border-[#F5C518] text-[#0D0F12]"
-                  : "bg-[#F4F1EA] border-[#D8D2C4] text-[#5B616B]"
+                  ? "bg-[#0F3D2E] border-[#0F3D2E] text-white"
+                  : "bg-white border-[#E5E7EB] text-[#64748B]"
               }`}
             >
               {active && step.warn ? (
@@ -134,12 +139,12 @@ export default function BookingTimeline({
             <span
               className={`text-[11px] leading-tight md:text-center ${
                 active && step.warn
-                  ? "text-[#9A3120] font-bold"
+                  ? "text-[#DC2626] font-bold"
                   : active
-                  ? "text-[#111418] font-bold"
+                  ? "text-[#0F3D2E] font-bold"
                   : done
-                  ? "text-[#1F7A4D] font-medium"
-                  : "text-[#5B616B]"
+                  ? "text-[#059669] font-medium"
+                  : "text-[#64748B]"
               }`}
             >
               {step.label}

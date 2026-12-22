@@ -42,7 +42,14 @@ export async function POST(
       reason: parsed.data.reason,
       flaggedAt: now,
     };
-    doc.Delivery_status = BOOKING_STATUSES.FLAGGED_ISSUE;
+    doc.damageCheck = "damage";
+    doc.damageReport = {
+      description: parsed.data.reason,
+      photos: [],
+      repairNote: "",
+      reportedAt: now,
+    };
+    doc.Delivery_status = BOOKING_STATUSES.DAMAGED;
     doc.statusHistory = [
       ...(doc.statusHistory || []),
       {

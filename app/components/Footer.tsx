@@ -7,34 +7,30 @@ export default function Footer() {
   const year = new Date().getFullYear();
 
   return (
-    <footer className="bg-[#0D0F12] text-[#F4F1EA] pt-20 md:pt-28 pb-10 border-t border-[#2C323A] scroll-mt-24">
+    <footer className="bg-[#F6F5F2] text-[#14171A] pt-16 md:pt-20 pb-[calc(108px+env(safe-area-inset-bottom))] md:pb-12 border-t border-[#E5E7EB]">
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10">
-        {/* Big Wordmark */}
-        <ScrollReveal variant="mask" className="mb-12 md:mb-16">
-          <div className="font-display uppercase leading-[0.88] text-[clamp(3.25rem,11vw,9.5rem)] tracking-[0.01em] text-[#F4F1EA] select-none">
-            Rent A <span className="text-[#F5C518]">Ride</span>
+        <ScrollReveal variant="mask" className="mb-10">
+          <div className="font-display text-[clamp(2.25rem,6vw,4.25rem)] text-[#0F3D2E] leading-none tracking-[-0.02em]">
+            Rent A Ride
           </div>
         </ScrollReveal>
 
-        <div className="road-dash-h text-[#2C323A] mb-12" />
-
-        {/* Three Clean Columns (NO "Contact details: not on the live site" text!) */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-10 pb-14">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-10 pb-12 border-b border-[#E5E7EB]">
           <div>
-            <p className="poster-kicker text-[#F5C518] mb-5">01 / Explore</p>
-            <ul className="space-y-3 text-base text-[#D4D8DF]">
+            <p className="showroom-kicker mb-4">Explore</p>
+            <ul className="space-y-3 text-sm font-medium text-[#14171A]">
               <li>
-                <Link href="/" className="hover:text-[#F5C518] transition-colors">
+                <Link href="/" className="hover:text-[#0F3D2E] transition-colors">
                   Home
                 </Link>
               </li>
               <li>
-                <Link href="/about" className="hover:text-[#F5C518] transition-colors">
+                <Link href="/about" className="hover:text-[#0F3D2E] transition-colors">
                   About
                 </Link>
               </li>
               <li>
-                <Link href="/listing" className="hover:text-[#F5C518] transition-colors">
+                <Link href="/listing" className="hover:text-[#0F3D2E] transition-colors">
                   Vehicles
                 </Link>
               </li>
@@ -42,20 +38,20 @@ export default function Footer() {
           </div>
 
           <div>
-            <p className="poster-kicker text-[#F5C518] mb-5">02 / Account</p>
-            <ul className="space-y-3 text-base text-[#D4D8DF]">
+            <p className="showroom-kicker mb-4">Account</p>
+            <ul className="space-y-3 text-sm font-medium text-[#14171A]">
               <li>
-                <Link href="/auth/login" className="hover:text-[#F5C518] transition-colors">
+                <Link href="/auth/login" className="hover:text-[#0F3D2E] transition-colors">
                   Login
                 </Link>
               </li>
               <li>
-                <Link href="/auth/register" className="hover:text-[#F5C518] transition-colors">
+                <Link href="/auth/register" className="hover:text-[#0F3D2E] transition-colors">
                   Register
                 </Link>
               </li>
               <li>
-                <Link href="/auth/register" className="hover:text-[#F5C518] transition-colors">
+                <Link href="/auth/register" className="hover:text-[#0F3D2E] transition-colors">
                   Become a Provider
                 </Link>
               </li>
@@ -63,32 +59,36 @@ export default function Footer() {
           </div>
 
           <div>
-            <p className="poster-kicker text-[#F5C518] mb-5">03 / Help</p>
-            <ul className="space-y-3 text-base text-[#D4D8DF]">
+            <p className="showroom-kicker mb-4">Help</p>
+            <ul className="space-y-3 text-sm font-medium text-[#14171A]">
               <li>
-                <Link href="/contact" className="hover:text-[#F5C518] transition-colors">
+                <Link href="/contact" className="hover:text-[#0F3D2E] transition-colors">
                   Contact / Help
                 </Link>
               </li>
               <li>
-                <Link href="/terms" className="hover:text-[#F5C518] transition-colors">
+                <Link href="/terms" className="hover:text-[#0F3D2E] transition-colors">
                   Terms
                 </Link>
               </li>
               <li>
-                <Link href="/privacy" className="hover:text-[#F5C518] transition-colors">
+                <Link href="/privacy" className="hover:text-[#0F3D2E] transition-colors">
                   Privacy
+                </Link>
+              </li>
+              <li>
+                <Link href="/#quick-guides" className="hover:text-[#0F3D2E] transition-colors">
+                  Quick Guides
                 </Link>
               </li>
             </ul>
           </div>
         </div>
 
-        {/* Bottom Line */}
-        <div className="ticket-divider-dark pt-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 text-sm text-[#A7ADB6]">
+        <div className="pt-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 text-sm text-[#64748B]">
           <div className="flex flex-wrap items-center gap-4">
             <p>© Rent A Ride {year}</p>
-            <p className="poster-kicker text-[#A7ADB6]">Cars · Bikes · Pickups</p>
+            <p className="showroom-kicker text-[11px]">Cars · Bikes · Pickups</p>
           </div>
           <CurrencySelector variant="footer" />
         </div>

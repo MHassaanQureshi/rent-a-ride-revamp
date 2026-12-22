@@ -25,7 +25,7 @@ export async function POST(
     if (current !== BOOKING_STATUSES.OVERDUE) {
       return apiError(
         "INVALID_TRANSITION",
-        "Late-return notes can only be updated while the booking is Overdue / Flagged.",
+        "Late-return notes can only be updated while the booking is Overdue.",
         409
       );
     }

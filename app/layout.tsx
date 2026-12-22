@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
-import { Anton, Manrope } from "next/font/google";
+import { Fraunces, Manrope } from "next/font/google";
 import "./globals.css";
 import SiteHeader from "@/app/components/motion/SiteHeader";
+import BottomTabBar from "@/app/components/motion/BottomTabBar";
 import Footer from "@/app/components/Footer";
 import { Provider } from "./Providers";
+import AiAgent from "./components/AiAgent";
 
-const anton = Anton({
-  weight: "400",
+const fraunces = Fraunces({
   subsets: ["latin"],
-  variable: "--font-anton",
+  variable: "--font-fraunces",
   display: "swap",
 });
 
@@ -46,17 +47,19 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${anton.variable} ${manrope.variable}`}>
+    <html lang="en" className={`${fraunces.variable} ${manrope.variable}`}>
       <head>
         <noscript>
           <style>{`[style*="opacity:0"],[style*="opacity: 0"]{opacity:1!important;transform:none!important;clip-path:none!important;}`}</style>
         </noscript>
       </head>
-      <body className="antialiased bg-[#0D0F12] text-[#111418] min-h-screen flex flex-col overflow-x-clip">
+      <body className="antialiased bg-white text-[#14171A] min-h-screen flex flex-col overflow-x-clip">
         <Provider>
           <SiteHeader />
           <main className="flex-1 flex flex-col">{children}</main>
           <Footer />
+          <BottomTabBar />
+          <AiAgent enabled={process.env.AI_AGENT_ENABLED !== "false"} />
         </Provider>
       </body>
     </html>

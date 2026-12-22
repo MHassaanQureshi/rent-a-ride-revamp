@@ -1,11 +1,11 @@
 export type CurrencyCode =
-  | "USD"
   | "PKR"
-  | "EUR"
-  | "GBP"
+  | "USD"
   | "AED"
   | "SAR"
   | "INR"
+  | "EUR"
+  | "GBP"
   | "CAD"
   | "AUD";
 
@@ -13,93 +13,105 @@ export interface CurrencyMeta {
   code: CurrencyCode;
   label: string;
   symbol: string;
+  prefix: string;
   flag: string;
   locale: string;
-  /** Approximate display conversion rate from 1 USD */
-  rateFromUsd: number;
+  /** Conversion rate from 1 base PKR to this display currency */
+  rateFromBase: number;
   decimals: number;
 }
 
+const PKR_PER_USD = 278;
+
 export const CURRENCIES: CurrencyMeta[] = [
+  {
+    code: "PKR",
+    label: "Pakistani Rupee",
+    symbol: "PKR",
+    prefix: "PKR ",
+    flag: "PK",
+    locale: "en-PK",
+    rateFromBase: 1,
+    decimals: 0,
+  },
   {
     code: "USD",
     label: "US Dollar",
     symbol: "$",
+    prefix: "$",
     flag: "US",
     locale: "en-US",
-    rateFromUsd: 1,
+    rateFromBase: 1 / PKR_PER_USD,
     decimals: 2,
-  },
-  {
-    code: "PKR",
-    label: "Pakistani Rupee",
-    symbol: "Rs",
-    flag: "PK",
-    locale: "en-PK",
-    rateFromUsd: 278,
-    decimals: 0,
   },
   {
     code: "AED",
     label: "UAE Dirham",
     symbol: "AED",
+    prefix: "AED ",
     flag: "AE",
     locale: "en-AE",
-    rateFromUsd: 3.67,
+    rateFromBase: 3.67 / PKR_PER_USD,
     decimals: 0,
   },
   {
     code: "SAR",
     label: "Saudi Riyal",
     symbol: "SAR",
+    prefix: "SAR ",
     flag: "SA",
     locale: "en-SA",
-    rateFromUsd: 3.75,
+    rateFromBase: 3.75 / PKR_PER_USD,
     decimals: 0,
   },
   {
     code: "INR",
     label: "Indian Rupee",
     symbol: "₹",
+    prefix: "₹",
     flag: "IN",
     locale: "en-IN",
-    rateFromUsd: 84,
+    rateFromBase: 84 / PKR_PER_USD,
     decimals: 0,
   },
   {
     code: "EUR",
     label: "Euro",
     symbol: "€",
+    prefix: "€",
     flag: "EU",
     locale: "de-DE",
-    rateFromUsd: 0.92,
+    rateFromBase: 0.92 / PKR_PER_USD,
     decimals: 2,
   },
   {
     code: "GBP",
     label: "British Pound",
     symbol: "£",
+    prefix: "£",
     flag: "GB",
     locale: "en-GB",
-    rateFromUsd: 0.79,
+    rateFromBase: 0.79 / PKR_PER_USD,
     decimals: 2,
   },
   {
     code: "CAD",
     label: "Canadian Dollar",
     symbol: "CA$",
+    prefix: "CA$",
     flag: "CA",
     locale: "en-CA",
-    rateFromUsd: 1.38,
+    rateFromBase: 1.38 / PKR_PER_USD,
     decimals: 2,
   },
   {
     code: "AUD",
     label: "Australian Dollar",
     symbol: "A$",
+    prefix: "A$",
     flag: "AU",
     locale: "en-AU",
-    rateFromUsd: 1.52,
+    rateFromBase: 1.52 / PKR_PER_USD,
     decimals: 2,
   },
 ];
@@ -117,35 +129,39 @@ export function isValidCurrency(value: unknown): value is CurrencyCode {
 }
 
 export function getCurrencyMeta(code: CurrencyCode): CurrencyMeta {
-  return CURRENCY_MAP[code] || CURRENCY_MAP.USD;
+  return CURRENCY_MAP[code] || CURRENCY_MAP.PKR;
 }
 
-export function convertFromUsd(amountUsd: number, code: CurrencyCode): number {
-  const num = Number(amountUsd);
+export function convertFromBase(amountBase: number, code: CurrencyCode): number {
+  const num = Number(amountBase);
   if (!Number.isFinite(num)) return 0;
   const meta = getCurrencyMeta(code);
-  return num * meta.rateFromUsd;
+  return num * meta.rateFromBase;
 }
 
-export function convertToUsd(amountLocal: number, code: CurrencyCode): number {
+export function convertToBase(amountLocal: number, code: CurrencyCode): number {
   const num = Number(amountLocal);
   if (!Number.isFinite(num)) return 0;
   const meta = getCurrencyMeta(code);
-  return num / meta.rateFromUsd;
+  return num / meta.rateFromBase;
 }
 
+// Keep legacy aliases pointing to PKR base helpers
+export const convertFromUsd = convertFromBase;
+export const convertToUsd = convertToBase;
+
 export function formatMoney(
-  amountUsd: number | string,
-  code: CurrencyCode = "USD",
+  amountBase: number | string,
+  code: CurrencyCode = "PKR",
   options?: { compact?: boolean; forceDecimals?: boolean }
 ): string {
-  const num = Number(amountUsd);
-  if (!Number.isFinite(num)) return `${getCurrencyMeta(code).symbol}0`;
-
+  const num = Number(amountBase);
   const meta = getCurrencyMeta(code);
-  const converted = num * meta.rateFromUsd;
+  if (!Number.isFinite(num)) return `${meta.prefix}0`;
 
+  const converted = num * meta.rateFromBase;
   const isWhole = Math.abs(converted - Math.round(converted)) < 0.005;
+
   const maxDigits = options?.forceDecimals
     ? meta.decimals
     : meta.decimals === 0
@@ -155,19 +171,18 @@ export function formatMoney(
     : meta.decimals;
 
   const minDigits = options?.forceDecimals ? meta.decimals : maxDigits === 0 ? 0 : 2;
+  const valueToFormat = meta.decimals === 0 ? Math.round(converted) : converted;
 
   const formattedNumber = new Intl.NumberFormat(meta.locale, {
     minimumFractionDigits: minDigits,
     maximumFractionDigits: maxDigits,
-  }).format(meta.decimals === 0 ? Math.round(converted) : converted);
+  }).format(valueToFormat);
 
-  // Prefix cleanly with readable symbols (Rs / AED / SAR spaced, $, €, £, ₹ tight)
-  const needsSpace = meta.symbol.length > 1 && /^[A-Z]/.test(meta.symbol);
-  return needsSpace ? `${meta.symbol} ${formattedNumber}` : `${meta.symbol}${formattedNumber}`;
+  return `${meta.prefix}${formattedNumber}`;
 }
 
 export function detectRegionCurrency(): CurrencyCode {
-  if (typeof window === "undefined") return "USD";
+  if (typeof window === "undefined") return "PKR";
   try {
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
     const lang = (navigator.language || "").toLowerCase();
@@ -183,7 +198,7 @@ export function detectRegionCurrency(): CurrencyCode {
     }
     if (tz.startsWith("Australia/") || lang.endsWith("-au")) return "AUD";
   } catch {
-    // Fallback to USD
+    // Fallback to PKR
   }
-  return "USD";
+  return "PKR";
 }

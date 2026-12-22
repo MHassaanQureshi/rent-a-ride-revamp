@@ -26,11 +26,11 @@ export default function StatusBadge({
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5">
       <span
-        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[3px] text-[11px] font-bold uppercase tracking-wider ${getStatusBadgeClass(
+        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold ${getStatusBadgeClass(
           norm
         )}`}
       >
-        {norm === BOOKING_STATUSES.OVERDUE && (
+        {(norm === BOOKING_STATUSES.OVERDUE || norm === BOOKING_STATUSES.DAMAGED) && (
           <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
         )}
         {norm === BOOKING_STATUSES.COMPLETED && (
@@ -40,13 +40,13 @@ export default function StatusBadge({
       </span>
 
       {norm === BOOKING_STATUSES.OVERDUE && overdueDays > 0 && (
-        <span className="inline-flex items-center px-2 py-0.5 rounded-[3px] text-[10px] font-bold uppercase tracking-wider bg-[#C2412D]/15 text-[#9A3120] border border-[#C2412D]/40">
+        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#FEE2E2] text-[#991B1B] border border-[#DC2626]/25">
           Overdue by {overdueDays} {overdueDays === 1 ? "day" : "days"}
         </span>
       )}
 
       {escalated && (
-        <span className="inline-flex items-center px-2 py-0.5 rounded-[3px] text-[10px] font-bold uppercase tracking-wider bg-[#0D0F12] text-[#F5C518] border border-[#F5C518]/60">
+        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#14171A] text-white">
           Escalated
         </span>
       )}

@@ -17,6 +17,7 @@ import {
 export async function queryVehicles(searchParams: URLSearchParams) {
   const vehicletype = searchParams.get("vehicletype")?.trim().toLowerCase();
   const fueltype = searchParams.get("fueltype")?.trim();
+  const city = searchParams.get("city")?.trim();
   const minprice = searchParams.get("minprice");
   const maxprice = searchParams.get("maxprice");
   const q = searchParams.get("q")?.trim();
@@ -34,6 +35,19 @@ export async function queryVehicles(searchParams: URLSearchParams) {
 
   if (fueltype && fueltype.toLowerCase() !== "all") {
     filter.fuel_type = { $regex: new RegExp(`^${escapeRegex(fueltype)}$`, "i") };
+  }
+
+  if (city && city.toLowerCase() !== "all") {
+    const escapedCity = escapeRegex(city);
+    filter.$and = [
+      ...(Array.isArray(filter.$and) ? filter.$and : []),
+      {
+        $or: [
+          { city: { $regex: new RegExp(`^${escapedCity}$`, "i") } },
+          { address: { $regex: escapedCity, $options: "i" } },
+        ],
+      },
+    ];
   }
 
   if (minprice || maxprice) {
@@ -55,6 +69,7 @@ export async function queryVehicles(searchParams: URLSearchParams) {
       { name: { $regex: escaped, $options: "i" } },
       { model: { $regex: escaped, $options: "i" } },
       { color: { $regex: escaped, $options: "i" } },
+      { city: { $regex: escaped, $options: "i" } },
       { description: { $regex: escaped, $options: "i" } },
     ];
   }
@@ -96,22 +111,26 @@ export interface BookingLike {
   endDate?: Date | string;
   returnDueAt?: Date | string;
   returnedAt?: Date | string;
+  overdueAt?: Date | string;
   overdueFlaggedAt?: Date | string;
   remainingBalanceStatus?: string;
 }
 
 /**
- * Checks Active / In Use bookings on read and persists "Overdue / Flagged" if returnDueAt passed.
- * Also computes `overdueDays` cleanly for the API response.
+ * Checks Active / In Use bookings on read and persists "Overdue" if returnDueAt passed.
+ * Maps any older legacy status strings to the canonical Clean Showroom status values.
  */
 export async function syncOverdueAndEnrich<T extends BookingLike>(docs: T[]) {
   const now = new Date();
   const overdueIds: unknown[] = [];
 
   for (const doc of docs) {
+    const norm = normalizeBookingStatus(doc.Delivery_status || BOOKING_STATUSES.WAITING_CONFIRMATION);
+    doc.Delivery_status = norm;
     const due = doc.returnDueAt ? new Date(doc.returnDueAt) : doc.endDate ? getReturnDueAt(doc.endDate) : null;
-    if (doc.Delivery_status === BOOKING_STATUSES.ACTIVE && due && now.getTime() > due.getTime()) {
+    if (norm === BOOKING_STATUSES.ACTIVE && due && now.getTime() > due.getTime()) {
       doc.Delivery_status = BOOKING_STATUSES.OVERDUE;
+      doc.overdueAt = now;
       doc.overdueFlaggedAt = now;
       if (!doc.returnDueAt) doc.returnDueAt = due;
       overdueIds.push(doc._id);
@@ -124,6 +143,7 @@ export async function syncOverdueAndEnrich<T extends BookingLike>(docs: T[]) {
       {
         $set: {
           Delivery_status: BOOKING_STATUSES.OVERDUE,
+          overdueAt: now,
           overdueFlaggedAt: now,
         },
         $push: {
@@ -131,7 +151,7 @@ export async function syncOverdueAndEnrich<T extends BookingLike>(docs: T[]) {
             status: BOOKING_STATUSES.OVERDUE,
             at: now,
             by: "system",
-            note: "Automatically flagged overdue after return due date passed.",
+            note: "Automatically marked Overdue after return due date passed.",
           },
         },
       }
@@ -142,7 +162,7 @@ export async function syncOverdueAndEnrich<T extends BookingLike>(docs: T[]) {
     const s = normalizeBookingStatus(doc.Delivery_status || BOOKING_STATUSES.WAITING_CONFIRMATION);
     const due = doc.returnDueAt ? new Date(doc.returnDueAt) : doc.endDate ? getReturnDueAt(doc.endDate) : null;
     const overdueDays =
-      s === BOOKING_STATUSES.OVERDUE || doc.overdueFlaggedAt
+      s === BOOKING_STATUSES.OVERDUE || doc.overdueAt || doc.overdueFlaggedAt
         ? computeOverdueDays(due, doc.returnedAt, now)
         : 0;
 
@@ -150,6 +170,7 @@ export async function syncOverdueAndEnrich<T extends BookingLike>(docs: T[]) {
       ...doc,
       Delivery_status: s,
       returnDueAt: doc.returnDueAt ?? (due ? due : undefined),
+      overdueAt: doc.overdueAt ?? doc.overdueFlaggedAt,
       remainingBalanceStatus: doc.remainingBalanceStatus || "due",
       overdueDays,
     };
@@ -159,9 +180,7 @@ export async function syncOverdueAndEnrich<T extends BookingLike>(docs: T[]) {
 export async function flagAllOverdueBookings() {
   const now = new Date();
   const candidates = await bookings
-    .find({
-      Delivery_status: BOOKING_STATUSES.ACTIVE,
-    })
+    .find({ Delivery_status: BOOKING_STATUSES.ACTIVE })
     .select("_id endDate returnDueAt")
     .lean<Array<{ _id: unknown; endDate?: Date; returnDueAt?: Date }>>();
 
@@ -179,6 +198,7 @@ export async function flagAllOverdueBookings() {
     {
       $set: {
         Delivery_status: BOOKING_STATUSES.OVERDUE,
+        overdueAt: now,
         overdueFlaggedAt: now,
       },
       $push: {
@@ -186,7 +206,7 @@ export async function flagAllOverdueBookings() {
           status: BOOKING_STATUSES.OVERDUE,
           at: now,
           by: "system",
-          note: "Automatically flagged overdue by scheduled check.",
+          note: "Automatically marked Overdue by scheduled check.",
         },
       },
     }
@@ -200,13 +220,23 @@ export async function loadBookingWithAccess(
   sessionUser: { id: string; role: "user" | "provider" }
 ) {
   if (!isValidObjectId(id)) {
-    return { doc: null, isRenter: false, isProviderOwner: false, response: apiError("INVALID_ID", "Invalid booking ID.", 400) };
+    return {
+      doc: null,
+      isRenter: false,
+      isProviderOwner: false,
+      response: apiError("INVALID_ID", "Invalid booking ID.", 400),
+    };
   }
 
   await connectDataBase();
   const doc = await bookings.findById(id);
   if (!doc) {
-    return { doc: null, isRenter: false, isProviderOwner: false, response: apiError("NOT_FOUND", "Booking not found.", 404) };
+    return {
+      doc: null,
+      isRenter: false,
+      isProviderOwner: false,
+      response: apiError("NOT_FOUND", "Booking not found.", 404),
+    };
   }
 
   const isRenter = doc.user_id?.toString() === sessionUser.id;
@@ -222,11 +252,13 @@ export async function loadBookingWithAccess(
   }
 
   // Keep overdue state synced on read before transition checks
-  if (doc.Delivery_status === BOOKING_STATUSES.ACTIVE) {
+  const norm = normalizeBookingStatus(doc.Delivery_status);
+  if (norm === BOOKING_STATUSES.ACTIVE) {
     const due = doc.returnDueAt ? new Date(doc.returnDueAt) : doc.endDate ? getReturnDueAt(doc.endDate) : null;
     if (due && Date.now() > due.getTime()) {
       const now = new Date();
       doc.Delivery_status = BOOKING_STATUSES.OVERDUE;
+      doc.overdueAt = now;
       doc.overdueFlaggedAt = now;
       if (!doc.returnDueAt) doc.returnDueAt = due;
       doc.statusHistory = [
@@ -235,7 +267,7 @@ export async function loadBookingWithAccess(
           status: BOOKING_STATUSES.OVERDUE,
           at: now,
           by: "system",
-          note: "Automatically flagged overdue after return due date passed.",
+          note: "Automatically marked Overdue after return due date passed.",
         },
       ];
       await doc.save();
@@ -287,7 +319,6 @@ export async function updateBookingStatus(
 
   const now = new Date();
 
-  // When renter marks Received (via legacy /status endpoint too), transition straight into Active / In Use
   if (normalizedNext === BOOKING_STATUSES.RECEIVED || normalizedNext === BOOKING_STATUSES.ACTIVE) {
     existingBooking.receivedAt = existingBooking.receivedAt || now;
     existingBooking.returnDueAt = existingBooking.returnDueAt || getReturnDueAt(existingBooking.endDate);
@@ -295,7 +326,7 @@ export async function updateBookingStatus(
     existingBooking.Delivery_status = BOOKING_STATUSES.ACTIVE;
     existingBooking.statusHistory = [
       ...(existingBooking.statusHistory || []),
-      { status: BOOKING_STATUSES.RECEIVED, at: now, by: "renter", note: "Vehicle marked received." },
+      { status: BOOKING_STATUSES.RECEIVED, at: now, by: "customer", note: "Customer confirmed vehicle received." },
       { status: BOOKING_STATUSES.ACTIVE, at: now, by: "system", note: "Rental is now Active / In Use." },
     ];
   } else {
@@ -305,7 +336,7 @@ export async function updateBookingStatus(
     }
     existingBooking.statusHistory = [
       ...(existingBooking.statusHistory || []),
-      { status: normalizedNext, at: now, by: actor },
+      { status: normalizedNext, at: now, by: actor === "renter" ? "customer" : "provider" },
     ];
   }
 

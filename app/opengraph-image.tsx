@@ -10,43 +10,41 @@ export default function OpenGraphImage() {
         style={{
           width: "100%",
           height: "100%",
-          background: "#0D0F12",
-          color: "#F4F1EA",
+          background: "#FFFFFF",
+          color: "#14171A",
           display: "flex",
           flexDirection: "column",
           justifyContent: "space-between",
-          padding: "56px 64px",
-          border: "18px solid #0D0F12",
+          padding: "64px",
+          border: "16px solid #F6F5F2",
         }}
       >
         <div
           style={{
             display: "flex",
             justifyContent: "space-between",
-            fontSize: 22,
-            letterSpacing: 6,
+            fontSize: 20,
+            letterSpacing: 4,
             textTransform: "uppercase",
-            color: "#F5C518",
+            color: "#64748B",
           }}
         >
-          <span>01 / Rent A Ride</span>
+          <span>Rent A Ride</span>
           <span>Cars · Bikes · Pickups</span>
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
           <div
             style={{
-              fontSize: 96,
-              fontWeight: 900,
-              lineHeight: 0.95,
-              textTransform: "uppercase",
-              color: "#F4F1EA",
+              fontSize: 88,
+              fontWeight: 700,
+              lineHeight: 1.05,
+              color: "#0F3D2E",
             }}
           >
             Rent Your Dream Ride
           </div>
-          <div style={{ width: 120, height: 8, background: "#F5C518" }} />
-          <div style={{ fontSize: 28, color: "#A7ADB6", maxWidth: 860 }}>
+          <div style={{ fontSize: 28, color: "#64748B", maxWidth: 860 }}>
             Experience the freedom of the open road with our premium fleet of vehicles.
           </div>
         </div>
@@ -54,15 +52,15 @@ export default function OpenGraphImage() {
         <div
           style={{
             display: "flex",
-            borderTop: "2px dashed #2C323A",
+            borderTop: "2px solid #E5E7EB",
             paddingTop: 24,
             justifyContent: "space-between",
             fontSize: 22,
-            color: "#D4D8DF",
+            color: "#14171A",
           }}
         >
           <span>Instant Booking · Secure & Safe · 24/7 Support</span>
-          <span style={{ color: "#F5C518" }}>rent-a-ride</span>
+          <span style={{ color: "#0F3D2E", fontWeight: 700 }}>PKR / day</span>
         </div>
       </div>
     ),

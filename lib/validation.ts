@@ -159,3 +159,18 @@ export const reviewCreateSchema = z.object({
   review: z.string().trim().min(3, "Please write a brief review.").max(1000),
 });
 
+export const damageReportSchema = z.object({
+  description: z
+    .string()
+    .trim()
+    .min(3, "Please describe what is damaged (at least 3 characters).")
+    .max(1000, "Description must be 1000 characters or less."),
+  photos: z.array(allowedImageString).max(6, "Up to 6 damage photos allowed.").optional().default([]),
+  repairNote: z.string().trim().max(500).optional().default(""),
+});
+
+export const clearBookingSchema = z.object({
+  conditionNote: z.string().trim().max(500).optional().default(""),
+  finalPaymentConfirmed: z.boolean().optional().default(true),
+});
+

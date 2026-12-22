@@ -46,45 +46,46 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <ToastContext.Provider value={value}>
       {children}
+      {/* Top on mobile (below top bar), bottom-right on desktop */}
       <div
         aria-live="polite"
         aria-atomic="true"
-        className="fixed bottom-5 right-5 z-[100] flex flex-col gap-2 max-w-[calc(100vw-2.5rem)] w-80 pointer-events-none"
+        className="fixed top-16 left-4 right-4 md:top-auto md:left-auto md:bottom-6 md:right-6 z-[110] flex flex-col gap-2 md:w-80 pointer-events-none"
       >
         <AnimatePresence mode="popLayout">
           {items.map((item) => {
             const borderClass =
               item.variant === "success"
-                ? "border-l-[#1F7A4D]"
+                ? "border-l-[#059669]"
                 : item.variant === "error"
-                ? "border-l-[#C2412D]"
-                : "border-l-[#F5C518]";
+                ? "border-l-[#DC2626]"
+                : "border-l-[#D97706]";
             return (
               <motion.div
                 key={item.id}
                 layout
-                initial={{ opacity: 0, y: 16 }}
+                initial={{ opacity: 0, y: -10 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: 10 }}
-                transition={{ duration: 0.22, ease: [0.2, 0.7, 0.2, 1] }}
-                className={`pointer-events-auto flex items-start gap-3 bg-[#0D0F12] text-[#F4F1EA] border border-[#2C323A] border-l-4 ${borderClass} rounded-[6px] px-4 py-3 shadow-lg`}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.2, ease: [0.2, 0.7, 0.2, 1] }}
+                className={`pointer-events-auto flex items-start gap-3 bg-white text-[#14171A] border border-[#E5E7EB] border-l-4 ${borderClass} rounded-[16px] px-4 py-3 shadow-[0_12px_30px_rgba(20,23,26,0.12)]`}
                 role="status"
               >
                 {item.variant === "success" && (
-                  <CheckCircle2 className="w-4 h-4 text-[#7DE2AC] shrink-0 mt-0.5" />
+                  <CheckCircle2 className="w-4 h-4 text-[#059669] shrink-0 mt-0.5" />
                 )}
                 {item.variant === "error" && (
-                  <AlertCircle className="w-4 h-4 text-[#FFABA0] shrink-0 mt-0.5" />
+                  <AlertCircle className="w-4 h-4 text-[#DC2626] shrink-0 mt-0.5" />
                 )}
                 {item.variant === "info" && (
-                  <Info className="w-4 h-4 text-[#F5C518] shrink-0 mt-0.5" />
+                  <Info className="w-4 h-4 text-[#D97706] shrink-0 mt-0.5" />
                 )}
-                <p className="text-sm leading-snug flex-1">{item.message}</p>
+                <p className="text-sm font-medium leading-snug flex-1">{item.message}</p>
                 <button
                   type="button"
                   onClick={() => dismiss(item.id)}
                   aria-label="Dismiss message"
-                  className="text-[#A7ADB6] hover:text-[#F4F1EA] p-0.5 transition-colors"
+                  className="text-[#64748B] hover:text-[#14171A] p-0.5 transition-colors"
                 >
                   <X className="w-4 h-4" />
                 </button>

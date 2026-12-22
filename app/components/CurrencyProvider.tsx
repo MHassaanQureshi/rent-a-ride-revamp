@@ -5,8 +5,8 @@ import {
   CURRENCIES,
   CurrencyCode,
   CurrencyMeta,
-  convertFromUsd,
-  convertToUsd,
+  convertFromBase,
+  convertToBase,
   detectRegionCurrency,
   formatMoney,
   getCurrencyMeta,
@@ -20,8 +20,9 @@ interface CurrencyContextValue {
   meta: CurrencyMeta;
   currencies: CurrencyMeta[];
   setCurrency: (code: CurrencyCode) => void;
-  formatPrice: (amountUsd: number | string, opts?: { compact?: boolean; forceDecimals?: boolean }) => string;
-  toLocal: (amountUsd: number) => number;
+  formatPrice: (amountBase: number | string, opts?: { compact?: boolean; forceDecimals?: boolean }) => string;
+  toLocal: (amountBase: number) => number;
+  toBase: (amountLocal: number) => number;
   toUsd: (amountLocal: number) => number;
   ready: boolean;
 }
@@ -29,7 +30,7 @@ interface CurrencyContextValue {
 const CurrencyContext = createContext<CurrencyContextValue | null>(null);
 
 export function CurrencyProvider({ children }: { children: React.ReactNode }) {
-  const [currency, setCurrencyState] = useState<CurrencyCode>("USD");
+  const [currency, setCurrencyState] = useState<CurrencyCode>("PKR");
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -41,7 +42,7 @@ export function CurrencyProvider({ children }: { children: React.ReactNode }) {
         setCurrencyState(detectRegionCurrency());
       }
     } catch {
-      setCurrencyState("USD");
+      setCurrencyState("PKR");
     } finally {
       setReady(true);
     }
@@ -58,18 +59,18 @@ export function CurrencyProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const formatPrice = useCallback(
-    (amountUsd: number | string, opts?: { compact?: boolean; forceDecimals?: boolean }) =>
-      formatMoney(amountUsd, currency, opts),
+    (amountBase: number | string, opts?: { compact?: boolean; forceDecimals?: boolean }) =>
+      formatMoney(amountBase, currency, opts),
     [currency]
   );
 
   const toLocal = useCallback(
-    (amountUsd: number) => convertFromUsd(amountUsd, currency),
+    (amountBase: number) => convertFromBase(amountBase, currency),
     [currency]
   );
 
-  const toUsd = useCallback(
-    (amountLocal: number) => convertToUsd(amountLocal, currency),
+  const toBase = useCallback(
+    (amountLocal: number) => convertToBase(amountLocal, currency),
     [currency]
   );
 
@@ -81,10 +82,11 @@ export function CurrencyProvider({ children }: { children: React.ReactNode }) {
       setCurrency,
       formatPrice,
       toLocal,
-      toUsd,
+      toBase,
+      toUsd: toBase,
       ready,
     }),
-    [currency, setCurrency, formatPrice, toLocal, toUsd, ready]
+    [currency, setCurrency, formatPrice, toLocal, toBase, ready]
   );
 
   return <CurrencyContext.Provider value={value}>{children}</CurrencyContext.Provider>;
@@ -94,12 +96,13 @@ export function useCurrency(): CurrencyContextValue {
   const ctx = useContext(CurrencyContext);
   if (!ctx) {
     return {
-      currency: "USD",
-      meta: getCurrencyMeta("USD"),
+      currency: "PKR",
+      meta: getCurrencyMeta("PKR"),
       currencies: CURRENCIES,
       setCurrency: () => {},
-      formatPrice: (amountUsd, opts) => formatMoney(amountUsd, "USD", opts),
-      toLocal: (amountUsd) => amountUsd,
+      formatPrice: (amountBase, opts) => formatMoney(amountBase, "PKR", opts),
+      toLocal: (amountBase) => amountBase,
+      toBase: (amountLocal) => amountLocal,
       toUsd: (amountLocal) => amountLocal,
       ready: false,
     };

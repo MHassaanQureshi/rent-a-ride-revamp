@@ -4,7 +4,15 @@ import { useEffect, useMemo, useState } from "react";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
 import { Calendar } from "@/components/ui/calendar";
-import { ArrowRight, Check, CheckCircle2, CreditCard, Landmark } from "lucide-react";
+import {
+  ArrowRight,
+  Calendar as CalendarIcon,
+  Check,
+  CheckCircle2,
+  CreditCard,
+  Landmark,
+} from "lucide-react";
+import BottomSheet from "./motion/BottomSheet";
 import {
   computeRentalDays,
   formatShortDate,
@@ -69,6 +77,7 @@ export default function BookingClient({
   const [endCalendarMonth, setEndCalendarMonth] = useState<Date>(
     fromDate > today ? fromDate : today
   );
+  const [dateSheet, setDateSheet] = useState<"start" | "end" | null>(null);
 
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -107,7 +116,6 @@ export default function BookingClient({
     return parsedBookedRanges.some((r) => d >= r.from && d <= r.to);
   };
 
-  // Correct price computation strictly from picked dates
   const rentalDays = useMemo(() => {
     if (!startDateUser || !endDateUser || endDateUser < startDateUser) return 0;
     return computeRentalDays(startDateUser, endDateUser);
@@ -201,16 +209,16 @@ export default function BookingClient({
 
   if (status === "unauthenticated") {
     return (
-      <div className="min-h-[85vh] bg-[#0D0F12] text-[#F4F1EA] pt-28 pb-20 px-4 flex items-center justify-center">
-        <div className="max-w-md w-full bg-[#161A1F] border border-[#2C323A] rounded-[6px] p-10 text-center">
-          <p className="poster-kicker text-[#F5C518] mb-2">Book This Ride</p>
-          <h1 className="poster-h3 text-[#F4F1EA] mb-3">Please Sign In</h1>
-          <p className="text-sm text-[#A7ADB6] mb-7">
+      <div className="min-h-[82vh] bg-white text-[#14171A] pt-24 pb-20 px-4 flex items-center justify-center">
+        <div className="max-w-md w-full bg-[#F6F5F2] border border-[#E5E7EB] rounded-[28px] p-10 text-center">
+          <p className="showroom-kicker mb-2">Book This Ride</p>
+          <h1 className="showroom-h3 text-[#14171A] mb-2">Please Sign In</h1>
+          <p className="text-sm text-[#64748B] mb-7">
             You need to be logged in to make a booking.
           </p>
           <Link
             href={`/auth/login?callbackUrl=${encodeURIComponent(`/bookings/${vehicle._id}`)}`}
-            className="w-full min-h-[48px] bg-[#F5C518] hover:bg-[#FFD84A] text-[#0D0F12] rounded-[6px] font-bold text-sm flex items-center justify-center gap-2 transition-colors"
+            className="w-full min-h-[50px] bg-[#0F3D2E] hover:bg-[#0B2E22] text-white rounded-full font-semibold text-sm flex items-center justify-center gap-2 transition-colors"
           >
             Sign In to Continue
             <ArrowRight className="w-4 h-4" />
@@ -222,59 +230,59 @@ export default function BookingClient({
 
   if (confirmation) {
     return (
-      <div className="min-h-[85vh] bg-[#0D0F12] text-[#F4F1EA] pt-28 pb-20 px-4 flex items-center justify-center">
-        <div className="max-w-lg w-full bg-[#F4F1EA] text-[#111418] border border-[#D8D2C4] rounded-[6px] overflow-hidden shadow-2xl">
-          <div className="bg-[#1F7A4D] text-[#F4F1EA] p-6 sm:p-8">
-            <div className="flex items-center gap-3 mb-2">
-              <CheckCircle2 className="w-6 h-6" />
-              <p className="poster-kicker">Booking Requested</p>
+      <div className="min-h-[82vh] bg-[#F6F5F2] text-[#14171A] pt-24 pb-20 px-4 flex items-center justify-center">
+        <div className="max-w-lg w-full bg-white border border-[#E5E7EB] rounded-[28px] overflow-hidden shadow-[0_12px_30px_rgba(20,23,26,0.08)]">
+          <div className="bg-[#0F3D2E] text-white p-6 sm:p-8">
+            <div className="flex items-center gap-2 mb-2 text-[#ECFDF5]">
+              <CheckCircle2 className="w-5 h-5" />
+              <p className="text-xs font-bold uppercase tracking-widest">Booking Requested</p>
             </div>
-            <h1 className="poster-h2 text-[#F4F1EA]">{confirmation.vehicleName}</h1>
+            <h1 className="font-display text-3xl text-white">{confirmation.vehicleName}</h1>
           </div>
 
           <div className="p-6 sm:p-8 space-y-4">
             <div className="flex justify-between text-sm">
-              <span className="text-[#5B616B]">Booking Number</span>
-              <span className="font-mono font-bold text-[#111418]">
+              <span className="text-[#64748B]">Booking Number</span>
+              <span className="font-mono font-bold text-[#14171A]">
                 {confirmation.bookingNumber}
               </span>
             </div>
             <div className="flex justify-between text-sm">
-              <span className="text-[#5B616B]">Status</span>
-              <span className="font-bold text-[#111418]">{confirmation.status}</span>
-            </div>
-            <div className="flex justify-between text-sm">
-              <span className="text-[#5B616B]">Rental Period</span>
-              <span className="font-semibold text-[#111418]">
-                {formatShortDate(confirmation.startDate)} – {formatShortDate(confirmation.endDate)}
+              <span className="text-[#64748B]">Status</span>
+              <span className="font-semibold text-[#92400E] bg-[#FEF3C7] px-2.5 py-0.5 rounded-full text-xs">
+                {confirmation.status}
               </span>
             </div>
             <div className="flex justify-between text-sm">
-              <span className="text-[#5B616B]">Total Amount ({confirmation.days} days)</span>
-              <span className="font-display text-2xl text-[#111418]">
+              <span className="text-[#64748B]">Rental Period</span>
+              <span className="font-semibold text-[#14171A]">
+                {formatShortDate(confirmation.startDate)} – {formatShortDate(confirmation.endDate)}
+              </span>
+            </div>
+            <div className="flex justify-between items-baseline text-sm pt-2 border-t border-[#E5E7EB]">
+              <span className="text-[#64748B]">Total Amount ({confirmation.days} days)</span>
+              <span className="font-display text-2xl text-[#0F3D2E]">
                 {formatPrice(confirmation.totalprice)}
               </span>
             </div>
 
-            <div className="ticket-divider pt-4">
-              <p className="text-sm text-[#111418] bg-[#F5C518]/20 border border-[#F5C518] rounded-[4px] p-4 leading-relaxed">
-                <strong>Next step:</strong> Please Go to Dashboard to upload the Paid receipt of 50% (
-                <strong>{formatPrice(confirmation.totalprice / 2)}</strong>
-                {currency !== "USD" ? ` · $${(confirmation.totalprice / 2).toFixed(2)} USD` : ""}) to confirm Booking once the provider accepts your request.
-              </p>
+            <div className="bg-[#FEF3C7] border border-[#F59E0B]/30 rounded-[16px] p-4 text-sm text-[#92400E] leading-relaxed">
+              <strong>Next step:</strong> Please Go to Dashboard to upload the Paid receipt of 50% (
+              <strong>{formatPrice(confirmation.totalprice / 2)}</strong>) to confirm Booking once
+              the provider accepts your request.
             </div>
 
-            <div className="pt-3 flex flex-col sm:flex-row gap-3">
+            <div className="pt-2 flex flex-col sm:flex-row gap-3">
               <Link
                 href={session?.user?.role === "provider" ? "/dashboard/provider" : "/dashboard/user"}
-                className="flex-1 min-h-[48px] bg-[#0D0F12] hover:bg-[#2A2F36] text-[#F4F1EA] rounded-[6px] font-bold text-sm flex items-center justify-center gap-2 transition-colors"
+                className="flex-1 min-h-[48px] bg-[#0F3D2E] hover:bg-[#0B2E22] text-white rounded-full font-semibold text-sm flex items-center justify-center gap-2 transition-colors"
               >
                 My Bookings
                 <ArrowRight className="w-4 h-4" />
               </Link>
               <Link
                 href="/listing"
-                className="flex-1 min-h-[48px] border border-[#111418] hover:bg-[#E9E4D8] text-[#111418] rounded-[6px] font-bold text-sm flex items-center justify-center transition-colors"
+                className="flex-1 min-h-[48px] border border-[#0F3D2E] text-[#0F3D2E] hover:bg-[#ECFDF5] rounded-full font-semibold text-sm flex items-center justify-center transition-colors"
               >
                 Browse Vehicles
               </Link>
@@ -286,48 +294,63 @@ export default function BookingClient({
   }
 
   return (
-    <div className="w-full min-h-screen bg-[#F4F1EA] text-[#111418] pb-28 lg:pb-16">
-      {/* Dark Header Band */}
-      <section className="bg-[#0D0F12] text-[#F4F1EA] pt-28 pb-12 border-b border-[#2C323A]">
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10">
-          <p className="poster-kicker text-[#F5C518] mb-2">Book This Ride</p>
-          <h1 className="poster-h1 text-[#F4F1EA]">{vehicle.name}</h1>
-          <p className="mt-2 text-sm sm:text-base text-[#A7ADB6]">
-            Model: {vehicle.model} · Provider: {providername} · {formatPrice(vehicle.price, { compact: true })}/day
+    <div className="w-full min-h-screen bg-[#F6F5F2] text-[#14171A] pt-20 md:pt-28 pb-sticky-action">
+      <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-10">
+        {/* Page Title */}
+        <div className="mb-6">
+          <p className="showroom-kicker mb-1">Confirm Your Trip</p>
+          <h1 className="showroom-h2 text-[#14171A]">{vehicle.name}</h1>
+          <p className="text-sm text-[#64748B] mt-1">
+            Model: {vehicle.model} · Provider: {providername} ·{" "}
+            {formatPrice(vehicle.price, { compact: true })} / day
           </p>
         </div>
-      </section>
 
-      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 pt-8 md:pt-12">
+        {/* Mobile Compact Vehicle Summary Card */}
+        <div className="lg:hidden mb-5 bg-white border border-[#E5E7EB] rounded-[20px] p-3.5 flex items-center gap-3.5 shadow-[0_6px_18px_rgba(20,23,26,0.04)]">
+          {vehicle.image?.[0] && (
+            <img
+              src={vehicle.image[0]}
+              alt={vehicle.name}
+              className="w-20 h-16 object-cover rounded-[12px] shrink-0"
+            />
+          )}
+          <div className="min-w-0">
+            <h2 className="font-display text-lg text-[#14171A] truncate">{vehicle.name}</h2>
+            <p className="text-sm font-bold text-[#0F3D2E]">
+              {formatPrice(vehicle.price, { compact: true })} / day
+            </p>
+          </div>
+        </div>
+
         {isOwner || isPaused ? (
-          <div className="max-w-xl mx-auto bg-[#0D0F12] text-[#F4F1EA] border border-[#2C323A] rounded-[6px] p-8 text-center">
-            <h2 className="poster-h3 mb-3">
+          <div className="max-w-xl mx-auto bg-white border border-[#E5E7EB] rounded-[24px] p-8 text-center">
+            <h2 className="showroom-h3 mb-2">
               {isOwner ? "You cannot book your own vehicle" : "This vehicle is currently paused"}
             </h2>
-            <p className="text-sm text-[#A7ADB6] mb-6">
+            <p className="text-sm text-[#64748B] mb-6">
               {isOwner
                 ? "You can edit or manage this listing from your provider dashboard."
                 : "Please browse other available vehicles in the fleet."}
             </p>
             <Link
               href={isOwner ? `/editvehicle/${vehicle._id}` : "/listing"}
-              className="min-h-[46px] px-6 bg-[#F5C518] text-[#0D0F12] rounded-[6px] font-bold text-sm inline-flex items-center"
+              className="min-h-[48px] px-7 bg-[#0F3D2E] text-white rounded-full font-semibold text-sm inline-flex items-center"
             >
               {isOwner ? "Edit Vehicle" : "Back to Vehicles"}
             </Link>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            {/* Left Stacked Ticket Sections */}
-            <div className="lg:col-span-8 space-y-6">
+          <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+            <div className="lg:col-span-8 space-y-5">
               {/* 01 Personal Information */}
-              <section className="bg-white border border-[#D8D2C4] rounded-[6px] p-6 sm:p-8">
-                <p className="poster-kicker text-[#5B616B] mb-1">01 / Renter</p>
-                <h2 className="poster-h3 text-[#111418] mb-6">Personal Information</h2>
+              <section className="bg-white border border-[#E5E7EB] rounded-[24px] p-5 sm:p-7 shadow-[0_6px_18px_rgba(20,23,26,0.04)]">
+                <p className="showroom-kicker mb-1">01 / Renter</p>
+                <h2 className="showroom-h3 text-[#14171A] mb-5">Personal Information</h2>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label htmlFor="bk-name" className="block poster-kicker text-[#5B616B] mb-1.5">
+                    <label htmlFor="bk-name" className="block text-xs font-semibold text-[#64748B] mb-1.5">
                       Full Name
                     </label>
                     <input
@@ -335,17 +358,17 @@ export default function BookingClient({
                       type="text"
                       value={name}
                       onChange={(e) => setName(e.target.value)}
-                      placeholder="John Doe"
-                      className="w-full min-h-[46px] px-3.5 rounded-[4px] border border-[#D8D2C4] bg-[#F4F1EA]/40 text-[#111418]"
+                      placeholder="Full Name"
+                      className="w-full h-[52px] px-4 rounded-[14px] border border-[#E5E7EB] bg-white focus:border-[#0F3D2E] focus:ring-2 focus:ring-[#0F3D2E]/15 outline-none"
                       required
                     />
                     {fieldErrors.name && (
-                      <p className="text-xs text-[#C2412D] mt-1">{fieldErrors.name}</p>
+                      <p className="text-xs text-[#DC2626] mt-1">{fieldErrors.name}</p>
                     )}
                   </div>
 
                   <div>
-                    <label htmlFor="bk-email" className="block poster-kicker text-[#5B616B] mb-1.5">
+                    <label htmlFor="bk-email" className="block text-xs font-semibold text-[#64748B] mb-1.5">
                       Email Address
                     </label>
                     <input
@@ -353,12 +376,12 @@ export default function BookingClient({
                       type="email"
                       value={session?.user?.email || ""}
                       readOnly
-                      className="w-full min-h-[46px] px-3.5 rounded-[4px] border border-[#D8D2C4] bg-[#E9E4D8] text-[#5B616B] cursor-not-allowed"
+                      className="w-full h-[52px] px-4 rounded-[14px] border border-[#E5E7EB] bg-[#F6F5F2] text-[#64748B] cursor-not-allowed"
                     />
                   </div>
 
                   <div>
-                    <label htmlFor="bk-phone" className="block poster-kicker text-[#5B616B] mb-1.5">
+                    <label htmlFor="bk-phone" className="block text-xs font-semibold text-[#64748B] mb-1.5">
                       Phone Number
                     </label>
                     <input
@@ -366,17 +389,17 @@ export default function BookingClient({
                       type="tel"
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
-                      placeholder="+1 (555) 000-0000"
-                      className="w-full min-h-[46px] px-3.5 rounded-[4px] border border-[#D8D2C4] bg-[#F4F1EA]/40 text-[#111418]"
+                      placeholder="+92 300 0000000"
+                      className="w-full h-[52px] px-4 rounded-[14px] border border-[#E5E7EB] bg-white focus:border-[#0F3D2E] focus:ring-2 focus:ring-[#0F3D2E]/15 outline-none"
                       required
                     />
                     {fieldErrors.phone && (
-                      <p className="text-xs text-[#C2412D] mt-1">{fieldErrors.phone}</p>
+                      <p className="text-xs text-[#DC2626] mt-1">{fieldErrors.phone}</p>
                     )}
                   </div>
 
                   <div>
-                    <label htmlFor="bk-address" className="block poster-kicker text-[#5B616B] mb-1.5">
+                    <label htmlFor="bk-address" className="block text-xs font-semibold text-[#64748B] mb-1.5">
                       Address
                     </label>
                     <input
@@ -384,26 +407,57 @@ export default function BookingClient({
                       type="text"
                       value={address}
                       onChange={(e) => setAddress(e.target.value)}
-                      placeholder="123 Main St"
-                      className="w-full min-h-[46px] px-3.5 rounded-[4px] border border-[#D8D2C4] bg-[#F4F1EA]/40 text-[#111418]"
+                      placeholder="Street, Area, City"
+                      className="w-full h-[52px] px-4 rounded-[14px] border border-[#E5E7EB] bg-white focus:border-[#0F3D2E] focus:ring-2 focus:ring-[#0F3D2E]/15 outline-none"
                       required
                     />
                     {fieldErrors.address && (
-                      <p className="text-xs text-[#C2412D] mt-1">{fieldErrors.address}</p>
+                      <p className="text-xs text-[#DC2626] mt-1">{fieldErrors.address}</p>
                     )}
                   </div>
                 </div>
               </section>
 
               {/* 02 Rental Dates */}
-              <section className="bg-white border border-[#D8D2C4] rounded-[6px] p-6 sm:p-8">
-                <p className="poster-kicker text-[#5B616B] mb-1">02 / Schedule</p>
-                <h2 className="poster-h3 text-[#111418] mb-6">Rental Dates</h2>
+              <section className="bg-white border border-[#E5E7EB] rounded-[24px] p-5 sm:p-7 shadow-[0_6px_18px_rgba(20,23,26,0.04)]">
+                <p className="showroom-kicker mb-1">02 / Schedule</p>
+                <h2 className="showroom-h3 text-[#14171A] mb-5">Rental Dates</h2>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {/* Mobile Date Sheet Triggers */}
+                <div className="md:hidden grid grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setDateSheet("start")}
+                    className="min-h-[60px] px-3.5 py-2.5 rounded-[14px] border border-[#E5E7EB] bg-[#F6F5F2] text-left"
+                  >
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] flex items-center gap-1">
+                      <CalendarIcon className="w-3 h-3 text-[#0F3D2E]" />
+                      Start Date
+                    </span>
+                    <span className="text-sm font-bold text-[#14171A] block mt-0.5">
+                      {startDateUser ? formatShortDate(startDateUser) : "Select"}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDateSheet("end")}
+                    className="min-h-[60px] px-3.5 py-2.5 rounded-[14px] border border-[#E5E7EB] bg-[#F6F5F2] text-left"
+                  >
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] flex items-center gap-1">
+                      <CalendarIcon className="w-3 h-3 text-[#0F3D2E]" />
+                      End Date
+                    </span>
+                    <span className="text-sm font-bold text-[#14171A] block mt-0.5">
+                      {endDateUser ? formatShortDate(endDateUser) : "Select"}
+                    </span>
+                  </button>
+                </div>
+
+                {/* Desktop Side-by-Side Calendars */}
+                <div className="hidden md:grid grid-cols-2 gap-5">
                   <div>
-                    <p className="poster-kicker text-[#5B616B] mb-2">Start Date</p>
-                    <div className="border border-[#D8D2C4] rounded-[4px] p-2 bg-[#F4F1EA]/40 flex justify-center overflow-x-auto">
+                    <p className="text-xs font-semibold text-[#64748B] mb-2">Start Date</p>
+                    <div className="border border-[#E5E7EB] rounded-[18px] p-2 bg-[#F6F5F2]/50 flex justify-center">
                       <Calendar
                         mode="single"
                         selected={startDateUser}
@@ -413,14 +467,10 @@ export default function BookingClient({
                         disabled={isDateDisabled}
                       />
                     </div>
-                    {fieldErrors.startDate && (
-                      <p className="text-xs text-[#C2412D] mt-1.5">{fieldErrors.startDate}</p>
-                    )}
                   </div>
-
                   <div>
-                    <p className="poster-kicker text-[#5B616B] mb-2">End Date</p>
-                    <div className="border border-[#D8D2C4] rounded-[4px] p-2 bg-[#F4F1EA]/40 flex justify-center overflow-x-auto">
+                    <p className="text-xs font-semibold text-[#64748B] mb-2">End Date</p>
+                    <div className="border border-[#E5E7EB] rounded-[18px] p-2 bg-[#F6F5F2]/50 flex justify-center">
                       <Calendar
                         mode="single"
                         selected={endDateUser}
@@ -433,33 +483,36 @@ export default function BookingClient({
                         }
                       />
                     </div>
-                    {fieldErrors.endDate && (
-                      <p className="text-xs text-[#C2412D] mt-1.5">{fieldErrors.endDate}</p>
-                    )}
                   </div>
                 </div>
+
+                {(fieldErrors.startDate || fieldErrors.endDate) && (
+                  <p className="text-xs text-[#DC2626] mt-2">
+                    {fieldErrors.startDate || fieldErrors.endDate}
+                  </p>
+                )}
               </section>
 
               {/* 03 Payment Method */}
-              <section className="bg-white border border-[#D8D2C4] rounded-[6px] p-6 sm:p-8">
-                <p className="poster-kicker text-[#5B616B] mb-1">03 / Payment</p>
-                <h2 className="poster-h3 text-[#111418] mb-5">Payment Method</h2>
+              <section className="bg-white border border-[#E5E7EB] rounded-[24px] p-5 sm:p-7 shadow-[0_6px_18px_rgba(20,23,26,0.04)]">
+                <p className="showroom-kicker mb-1">03 / Payment</p>
+                <h2 className="showroom-h3 text-[#14171A] mb-5">Payment Method</h2>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
                   <button
                     type="button"
                     onClick={() => setPaymentMethod("banktransfer")}
                     aria-pressed={paymentMethod === "banktransfer"}
-                    className={`relative p-5 rounded-[6px] border-2 text-left transition-colors ${
+                    className={`relative p-5 rounded-[18px] border-2 text-left transition-colors ${
                       paymentMethod === "banktransfer"
-                        ? "border-[#F5C518] bg-[#0D0F12] text-[#F4F1EA]"
-                        : "border-[#D8D2C4] bg-[#F4F1EA]/40 text-[#111418] hover:border-[#111418]"
+                        ? "border-[#0F3D2E] bg-[#ECFDF5] text-[#0F3D2E]"
+                        : "border-[#E5E7EB] bg-white text-[#14171A] hover:border-[#0F3D2E]/50"
                     }`}
                   >
                     {paymentMethod === "banktransfer" && (
-                      <Check className="w-4 h-4 text-[#F5C518] absolute top-3 right-3" />
+                      <Check className="w-4 h-4 text-[#0F3D2E] absolute top-4 right-4" />
                     )}
-                    <Landmark className={`w-5 h-5 mb-2 ${paymentMethod === "banktransfer" ? "text-[#F5C518]" : "text-[#5B616B]"}`} />
+                    <Landmark className="w-5 h-5 mb-2" />
                     <div className="font-bold text-sm">Bank Transfer</div>
                   </button>
 
@@ -467,56 +520,55 @@ export default function BookingClient({
                     type="button"
                     onClick={() => setPaymentMethod("online")}
                     aria-pressed={paymentMethod === "online"}
-                    className={`relative p-5 rounded-[6px] border-2 text-left transition-colors ${
+                    className={`relative p-5 rounded-[18px] border-2 text-left transition-colors ${
                       paymentMethod === "online"
-                        ? "border-[#F5C518] bg-[#0D0F12] text-[#F4F1EA]"
-                        : "border-[#D8D2C4] bg-[#F4F1EA]/40 text-[#111418] hover:border-[#111418]"
+                        ? "border-[#0F3D2E] bg-[#ECFDF5] text-[#0F3D2E]"
+                        : "border-[#E5E7EB] bg-white text-[#14171A] hover:border-[#0F3D2E]/50"
                     }`}
                   >
                     {paymentMethod === "online" && (
-                      <Check className="w-4 h-4 text-[#F5C518] absolute top-3 right-3" />
+                      <Check className="w-4 h-4 text-[#0F3D2E] absolute top-4 right-4" />
                     )}
-                    <CreditCard className={`w-5 h-5 mb-2 ${paymentMethod === "online" ? "text-[#F5C518]" : "text-[#5B616B]"}`} />
+                    <CreditCard className="w-5 h-5 mb-2" />
                     <div className="font-bold text-sm">Online Transfer</div>
                   </button>
                 </div>
                 {fieldErrors.paymentmethod && (
-                  <p className="text-xs text-[#C2412D] mb-4">{fieldErrors.paymentmethod}</p>
+                  <p className="text-xs text-[#DC2626] mb-3">{fieldErrors.paymentmethod}</p>
                 )}
 
-                <div className="bg-[#F5C518]/15 border border-[#F5C518] rounded-[4px] p-4 text-sm text-[#111418]">
+                <div className="bg-[#FEF3C7] border border-[#F59E0B]/30 rounded-[14px] p-4 text-sm text-[#92400E]">
                   <strong>Important:</strong> You will need to pay 50% of the total amount (
-                  <strong>{formatPrice(totalPrice / 2)}</strong>
-                  {currency !== "USD" ? ` · $${(totalPrice / 2).toFixed(2)} USD` : ""}) before delivery. The remaining
+                  <strong>{formatPrice(totalPrice / 2)}</strong>) before delivery. The remaining
                   balance will be due upon pickup.
                 </div>
               </section>
 
               {/* 04 Terms */}
-              <section className="bg-white border border-[#D8D2C4] rounded-[6px] p-6 sm:p-8">
+              <section className="bg-white border border-[#E5E7EB] rounded-[24px] p-5 sm:p-7 shadow-[0_6px_18px_rgba(20,23,26,0.04)]">
                 <label className="flex items-start gap-3 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={termsAccepted}
                     onChange={(e) => setTermsAccepted(e.target.checked)}
-                    className="mt-1 w-5 h-5 accent-[#0D0F12]"
+                    className="mt-1 w-5 h-5 accent-[#0F3D2E]"
                   />
-                  <span className="text-sm text-[#111418] leading-relaxed">
+                  <span className="text-sm text-[#14171A] leading-relaxed">
                     I agree to the{" "}
-                    <Link href="/terms" target="_blank" className="underline font-semibold">
+                    <Link href="/terms" target="_blank" className="underline text-[#0F3D2E] font-semibold">
                       terms and conditions
                     </Link>{" "}
                     and confirm that all information provided is accurate.
                   </span>
                 </label>
                 {fieldErrors.terms && (
-                  <p className="text-xs text-[#C2412D] mt-2">{fieldErrors.terms}</p>
+                  <p className="text-xs text-[#DC2626] mt-2">{fieldErrors.terms}</p>
                 )}
 
                 {errorMsg && (
                   <div
                     role="alert"
-                    className="mt-5 border-l-4 border-[#C2412D] bg-[#C2412D]/10 px-4 py-3 rounded-[4px] text-sm text-[#9A3120]"
+                    className="mt-4 bg-[#FEE2E2] border border-[#DC2626]/30 rounded-[14px] px-4 py-3 text-sm font-medium text-[#991B1B]"
                   >
                     {errorMsg}
                   </div>
@@ -524,56 +576,58 @@ export default function BookingClient({
               </section>
             </div>
 
-            {/* Right Sticky Summary Ticket */}
-            <aside className="lg:col-span-4 lg:sticky lg:top-24">
-              <div className="bg-white border border-[#D8D2C4] rounded-[6px] overflow-hidden shadow-sm">
+            {/* Desktop Sticky Summary Card */}
+            <aside className="hidden lg:block lg:col-span-4 lg:sticky lg:top-24">
+              <div className="bg-white border border-[#E5E7EB] rounded-[24px] overflow-hidden shadow-[0_8px_24px_rgba(20,23,26,0.06)]">
                 {vehicle.image?.[0] && (
                   <img
                     src={vehicle.image[0]}
                     alt={vehicle.name}
-                    className="w-full h-44 object-cover"
+                    className="w-full h-48 object-cover"
                   />
                 )}
                 <div className="p-6 space-y-4">
                   <div>
-                    <p className="poster-kicker text-[#5B616B]">Summary</p>
-                    <h3 className="poster-h3 text-[#111418] mt-1">{vehicle.name}</h3>
-                    <p className="text-xs text-[#5B616B]">Model: {vehicle.model}</p>
+                    <p className="showroom-kicker">Summary</p>
+                    <h3 className="showroom-h3 text-[#14171A] mt-1">{vehicle.name}</h3>
+                    <p className="text-xs text-[#64748B]">Model: {vehicle.model}</p>
                   </div>
 
-                  <div className="ticket-divider pt-4 space-y-2.5 text-sm">
+                  <div className="border-t border-[#E5E7EB] pt-4 space-y-2.5 text-sm">
                     <div className="flex justify-between">
-                      <span className="text-[#5B616B]">Start Date</span>
+                      <span className="text-[#64748B]">Start Date</span>
                       <span className="font-semibold">
                         {startDateUser ? formatShortDate(startDateUser) : "Not selected"}
                       </span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-[#5B616B]">End Date</span>
+                      <span className="text-[#64748B]">End Date</span>
                       <span className="font-semibold">
                         {endDateUser ? formatShortDate(endDateUser) : "Not selected"}
                       </span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-[#5B616B]">Daily Rate</span>
-                      <span className="font-semibold">{formatPrice(vehicle.price, { compact: true })}</span>
+                      <span className="text-[#64748B]">Daily Rate</span>
+                      <span className="font-semibold">
+                        {formatPrice(vehicle.price, { compact: true })}
+                      </span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-[#5B616B]">Days</span>
+                      <span className="text-[#64748B]">Days</span>
                       <span className="font-semibold">{rentalDays > 0 ? rentalDays : "—"}</span>
                     </div>
                   </div>
 
-                  <div className="ticket-divider pt-4">
+                  <div className="border-t border-[#E5E7EB] pt-4">
                     <div className="flex items-baseline justify-between gap-2">
-                      <span className="poster-kicker text-[#5B616B]">Total</span>
-                      <span className="font-display text-3xl sm:text-4xl text-[#111418] leading-none">
+                      <span className="showroom-kicker">Total</span>
+                      <span className="font-display text-3xl text-[#0F3D2E] leading-none">
                         {formatPrice(totalPrice)}
                       </span>
                     </div>
-                    {currency !== "USD" && (
-                      <p className="text-[11px] text-[#5B616B] text-right mt-1">
-                        Base total: ${totalPrice.toFixed(2)} USD
+                    {currency !== "PKR" && totalPrice > 0 && (
+                      <p className="text-[11px] text-[#64748B] text-right mt-1">
+                        Base total: PKR {Math.round(totalPrice).toLocaleString("en-PK")}
                       </p>
                     )}
                   </div>
@@ -581,7 +635,7 @@ export default function BookingClient({
                   <button
                     type="submit"
                     disabled={submitting || !termsAccepted || !paymentMethod || rentalDays <= 0}
-                    className="w-full min-h-[50px] bg-[#F5C518] hover:bg-[#FFD84A] text-[#0D0F12] rounded-[6px] font-bold text-base transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="w-full min-h-[52px] bg-[#0F3D2E] hover:bg-[#0B2E22] text-white rounded-full font-semibold text-base transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {submitting ? "Confirming..." : "Confirm Booking"}
                   </button>
@@ -589,18 +643,23 @@ export default function BookingClient({
               </div>
             </aside>
 
-            {/* Mobile Sticky Submit Bar */}
-            <div className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#0D0F12] text-[#F4F1EA] border-t border-[#2C323A] px-4 py-3 flex items-center justify-between gap-4">
+            {/* Mobile Sticky Bottom Submit Bar */}
+            <div
+              className="lg:hidden fixed bottom-0 left-0 right-0 z-40 frosted-bar border-t border-[#E5E7EB] px-4 pt-3 flex items-center justify-between gap-4 shadow-[0_-6px_20px_rgba(20,23,26,0.06)]"
+              style={{ paddingBottom: "calc(12px + env(safe-area-inset-bottom))" }}
+            >
               <div>
-                <p className="text-[11px] uppercase tracking-widest text-[#A7ADB6]">Total</p>
-                <p className="font-display text-2xl text-[#F5C518] leading-none">
+                <p className="text-[11px] font-semibold text-[#64748B]">
+                  Total{rentalDays > 0 ? ` · ${rentalDays} ${rentalDays === 1 ? "day" : "days"}` : ""}
+                </p>
+                <p className="font-display text-2xl text-[#0F3D2E] leading-none mt-0.5">
                   {formatPrice(totalPrice)}
                 </p>
               </div>
               <button
                 type="submit"
                 disabled={submitting || !termsAccepted || !paymentMethod || rentalDays <= 0}
-                className="min-h-[44px] px-6 bg-[#F5C518] text-[#0D0F12] rounded-[6px] font-bold text-sm disabled:opacity-50"
+                className="min-h-[48px] px-7 bg-[#0F3D2E] hover:bg-[#0B2E22] text-white rounded-full font-semibold text-sm disabled:opacity-50 transition-colors"
               >
                 {submitting ? "Working..." : "Confirm Booking"}
               </button>
@@ -608,6 +667,45 @@ export default function BookingClient({
           </form>
         )}
       </div>
+
+      {/* Mobile Calendar Bottom Sheet */}
+      <BottomSheet
+        open={dateSheet !== null}
+        onClose={() => setDateSheet(null)}
+        kicker="Rental Dates"
+        title={dateSheet === "start" ? "Select Start Date" : "Select End Date"}
+      >
+        <div className="flex justify-center pb-2">
+          {dateSheet === "start" ? (
+            <Calendar
+              mode="single"
+              selected={startDateUser}
+              onSelect={(d) => {
+                setStartDateUser(d);
+                setDateSheet(null);
+              }}
+              month={startCalendarMonth}
+              onMonthChange={setStartCalendarMonth}
+              disabled={isDateDisabled}
+            />
+          ) : (
+            <Calendar
+              mode="single"
+              selected={endDateUser}
+              onSelect={(d) => {
+                setEndDateUser(d);
+                setDateSheet(null);
+              }}
+              month={endCalendarMonth}
+              onMonthChange={setEndCalendarMonth}
+              disabled={(d) =>
+                isDateDisabled(d) ||
+                Boolean(startDateUser && parseDateOnly(d)! < startDateUser)
+              }
+            />
+          )}
+        </div>
+      </BottomSheet>
     </div>
   );
 }

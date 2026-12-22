@@ -11,7 +11,13 @@ export const metadata: Metadata = {
 
 export default function ListingPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[#F4F1EA] pt-28"><Loader /></div>}>
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-white pt-24">
+          <Loader />
+        </div>
+      }
+    >
       <ListingClient />
     </Suspense>
   );

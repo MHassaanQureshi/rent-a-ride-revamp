@@ -17,7 +17,7 @@ export async function POST(
     if (response || !doc) return response!;
 
     if (!isRenter) {
-      return apiError("FORBIDDEN", "Only the renter can mark this vehicle as received.", 403);
+      return apiError("FORBIDDEN", "Only the customer of this booking can confirm vehicle pickup.", 403);
     }
 
     const current = normalizeBookingStatus(doc.Delivery_status);
@@ -27,7 +27,7 @@ export async function POST(
     ) {
       return apiError(
         "INVALID_TRANSITION",
-        `Cannot mark Received from status "${current}".`,
+        `Cannot confirm vehicle received from status "${current}".`,
         409
       );
     }
@@ -39,13 +39,13 @@ export async function POST(
     doc.Delivery_status = BOOKING_STATUSES.ACTIVE;
     doc.statusHistory = [
       ...(doc.statusHistory || []),
-      { status: BOOKING_STATUSES.RECEIVED, at: now, by: "renter", note: "Vehicle marked received." },
-      { status: BOOKING_STATUSES.ACTIVE, at: now, by: "system", note: "Rental is now Active / In Use." },
+      { status: BOOKING_STATUSES.RECEIVED, at: now, by: "customer", note: "Customer tapped I Received the Vehicle." },
+      { status: BOOKING_STATUSES.ACTIVE, at: now, by: "system", note: "Trip is now Active / In Use." },
     ];
     await doc.save();
 
     return NextResponse.json({
-      message: "Booking is now Active / In Use.",
+      message: "Vehicle received. Enjoy your trip!",
       updatedBooking: doc,
     });
   } catch (err) {

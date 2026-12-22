@@ -22,22 +22,22 @@ export default function CurrencySelector({
 
   if (variant === "mobile") {
     return (
-      <div className={`flex items-center justify-between gap-3 py-3 border-b border-dashed border-[#2C323A] ${className}`}>
+      <div className={`flex items-center justify-between gap-3 py-3 border-b border-[#E5E7EB] ${className}`}>
         <label
           htmlFor="mobile-currency-select"
-          className="poster-kicker text-[#A7ADB6] flex items-center gap-2"
+          className="text-xs font-semibold uppercase tracking-[0.12em] text-[#64748B] flex items-center gap-2"
         >
-          <Globe className="w-4 h-4 text-[#F5C518]" />
-          Region / Currency
+          <Globe className="w-4 h-4 text-[#0F3D2E]" />
+          Currency
         </label>
         <select
           id="mobile-currency-select"
           value={currency}
           onChange={handleChange}
-          className="min-h-[40px] px-3 rounded-[4px] border border-[#2C323A] bg-[#161A1F] text-[#F4F1EA] text-sm font-bold outline-none focus:border-[#F5C518]"
+          className="min-h-[40px] px-3 rounded-full border border-[#E5E7EB] bg-[#F6F5F2] text-[#14171A] text-sm font-semibold outline-none focus:ring-2 focus:ring-[#0F3D2E]/25 focus:border-[#0F3D2E]"
         >
           {currencies.map((c) => (
-            <option key={c.code} value={c.code}>
+            <option key={c.code} value={c.code} className="bg-white text-[#14171A]">
               {c.code} ({c.symbol})
             </option>
           ))}
@@ -49,7 +49,7 @@ export default function CurrencySelector({
   if (variant === "footer") {
     return (
       <div className={`inline-flex items-center gap-2 ${className}`}>
-        <Globe className="w-4 h-4 text-[#F5C518] shrink-0" />
+        <Globe className="w-4 h-4 text-[#0F3D2E] shrink-0" />
         <label htmlFor="footer-currency-select" className="sr-only">
           Select currency
         </label>
@@ -57,31 +57,11 @@ export default function CurrencySelector({
           id="footer-currency-select"
           value={currency}
           onChange={handleChange}
-          className="min-h-[38px] px-3 rounded-[4px] border border-[#2C323A] bg-[#161A1F] text-[#F4F1EA] text-xs font-bold uppercase tracking-wider outline-none focus:border-[#F5C518] cursor-pointer"
+          className="min-h-[40px] px-3.5 rounded-full border border-[#E5E7EB] bg-white text-[#14171A] text-xs font-semibold outline-none focus:ring-2 focus:ring-[#0F3D2E]/25 focus:border-[#0F3D2E] cursor-pointer"
         >
           {currencies.map((c) => (
-            <option key={c.code} value={c.code}>
-              {c.code} · {c.label} ({c.symbol})
-            </option>
-          ))}
-        </select>
-      </div>
-    );
-  }
-
-  if (variant === "light") {
-    return (
-      <div className={`inline-flex items-center gap-1.5 ${className}`}>
-        <Globe className="w-3.5 h-3.5 text-[#5B616B] shrink-0" />
-        <select
-          aria-label="Select currency"
-          value={currency}
-          onChange={handleChange}
-          className="min-h-[34px] px-2.5 rounded-[4px] border border-[#D8D2C4] bg-white text-[#111418] text-xs font-bold outline-none focus:border-[#0D0F12] cursor-pointer"
-        >
-          {currencies.map((c) => (
-            <option key={c.code} value={c.code}>
-              {c.code} ({c.symbol})
+            <option key={c.code} value={c.code} className="bg-white text-[#14171A]">
+              {c.code} · {c.label}
             </option>
           ))}
         </select>
@@ -91,20 +71,20 @@ export default function CurrencySelector({
 
   return (
     <div className={`relative inline-flex items-center ${className}`}>
-      <Globe className="w-3.5 h-3.5 text-[#F5C518] absolute left-2.5 pointer-events-none" />
-      <label htmlFor="header-currency-select" className="sr-only">
+      <Globe className="w-3.5 h-3.5 text-[#0F3D2E] absolute left-3 pointer-events-none" />
+      <label htmlFor={variant === "light" ? "light-currency-select" : "header-currency-select"} className="sr-only">
         Select currency
       </label>
       <select
-        id="header-currency-select"
+        id={variant === "light" ? "light-currency-select" : "header-currency-select"}
         value={currency}
         onChange={handleChange}
-        title="Display currency (prices stored in USD)"
-        className="min-h-[36px] pl-8 pr-2.5 rounded-[4px] border border-[#2C323A] hover:border-[#F5C518] bg-[#161A1F]/90 text-[#F4F1EA] text-xs font-bold uppercase tracking-wider outline-none focus:border-[#F5C518] transition-colors cursor-pointer"
+        title="Display currency (prices stored in PKR)"
+        className="min-h-[38px] pl-8 pr-3 rounded-full border border-[#E5E7EB] hover:border-[#0F3D2E] bg-[#F6F5F2] text-[#14171A] text-xs font-semibold outline-none focus:ring-2 focus:ring-[#0F3D2E]/25 focus:border-[#0F3D2E] transition-colors cursor-pointer"
       >
         {currencies.map((c) => (
-          <option key={c.code} value={c.code} className="bg-[#0D0F12] text-[#F4F1EA]">
-            {c.code} ({c.symbol})
+          <option key={c.code} value={c.code} className="bg-white text-[#14171A]">
+            {c.code}
           </option>
         ))}
       </select>

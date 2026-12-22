@@ -26,12 +26,15 @@ export default async function SlipPage({
     redirect(`/auth/login?callbackUrl=${encodeURIComponent(`/dashboard/slipshow/${id}`)}`);
   }
 
+  const backHref =
+    session.user.role === "provider" ? "/dashboard/provider" : "/dashboard/user";
+
   if (!isValidObjectId(id)) {
     return (
-      <div className="min-h-[85vh] bg-[#0D0F12] text-[#F4F1EA] pt-28 pb-20 px-4 flex items-center justify-center">
-        <div className="max-w-md w-full bg-[#161A1F] border border-[#2C323A] rounded-[6px] p-10 text-center">
-          <h1 className="poster-h3 mb-3">NO SLIP AVAILABLE FOR PREVIEW</h1>
-          <Link href="/dashboard/user" className="min-h-[44px] px-6 bg-[#F5C518] text-[#0D0F12] rounded-[6px] text-sm font-bold inline-flex items-center">
+      <div className="min-h-[82vh] bg-white text-[#14171A] pt-24 pb-20 px-4 flex items-center justify-center">
+        <div className="max-w-md w-full bg-[#F6F5F2] border border-[#E5E7EB] rounded-[28px] p-10 text-center">
+          <h1 className="showroom-h3 mb-4">NO SLIP AVAILABLE FOR PREVIEW</h1>
+          <Link href={backHref} className="min-h-[46px] px-6 bg-[#0F3D2E] text-white rounded-full text-sm font-semibold inline-flex items-center">
             Back to Dashboard
           </Link>
         </div>
@@ -47,15 +50,13 @@ export default async function SlipPage({
     await connectDataBase();
     const targetBooking = await bookings
       .findById(id)
-      .select("user_id provider_id vehicle_name")
+      .select("user_id provider_id")
       .lean<{
         user_id?: { toString(): string };
         provider_id?: { toString(): string };
       } | null>();
 
-    if (!targetBooking) {
-      slipData = null;
-    } else {
+    if (targetBooking) {
       const isRenter = targetBooking.user_id?.toString() === session.user.id;
       const isProvider = targetBooking.provider_id?.toString() === session.user.id;
       if (!isRenter && !isProvider) {
@@ -70,37 +71,34 @@ export default async function SlipPage({
     dbFailed = true;
   }
 
-  const backHref =
-    session.user.role === "provider" ? "/dashboard/provider" : "/dashboard/user";
-
   return (
-    <div className="min-h-screen bg-[#0D0F12] text-[#F4F1EA] pt-28 pb-20">
-      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10">
+    <div className="min-h-screen bg-white text-[#14171A] pt-24 md:pt-28 pb-24">
+      <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-10">
         <Link
           href={backHref}
-          className="poster-kicker text-[#A7ADB6] hover:text-[#F5C518] inline-flex items-center gap-1.5 mb-4 transition-colors"
+          className="showroom-kicker hover:text-[#0F3D2E] inline-flex items-center gap-1.5 mb-3 transition-colors"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           Back to Dashboard
         </Link>
-        <h1 className="poster-h1 text-[#F4F1EA] mb-10">Uploaded Documents</h1>
+        <h1 className="showroom-h1 text-[#14171A] mb-8">Uploaded Documents</h1>
 
         {dbFailed ? (
-          <div className="bg-[#161A1F] border border-[#2C323A] rounded-[6px] p-12 text-center">
-            <h2 className="poster-h3 text-[#C2412D]">Unable to load documents right now</h2>
+          <div className="bg-[#FEE2E2] border border-[#DC2626]/25 rounded-[24px] p-12 text-center">
+            <h2 className="showroom-h3 text-[#991B1B]">Unable to load documents right now</h2>
           </div>
         ) : forbidden ? (
-          <div className="bg-[#161A1F] border border-[#C2412D]/50 rounded-[6px] p-12 text-center">
-            <p className="poster-kicker text-[#C2412D] mb-2">Forbidden</p>
-            <h2 className="poster-h3 text-[#F4F1EA]">
+          <div className="bg-[#FEE2E2] border border-[#DC2626]/25 rounded-[24px] p-12 text-center">
+            <p className="showroom-kicker text-[#DC2626] mb-2">Forbidden</p>
+            <h2 className="showroom-h3 text-[#991B1B]">
               You do not have permission to view these documents.
             </h2>
           </div>
         ) : slipData ? (
           <Slipview car={slipData} />
         ) : (
-          <div className="bg-[#161A1F] border border-dashed border-[#2C323A] rounded-[6px] p-12 text-center">
-            <h2 className="poster-h3 text-[#F4F1EA]">NO SLIP AVAILABLE FOR PREVIEW</h2>
+          <div className="bg-[#F6F5F2] border border-[#E5E7EB] rounded-[24px] p-12 text-center">
+            <h2 className="showroom-h3 text-[#14171A]">NO SLIP AVAILABLE FOR PREVIEW</h2>
           </div>
         )}
       </div>

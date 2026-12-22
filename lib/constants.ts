@@ -5,9 +5,11 @@ export const BOOKING_STATUSES = {
   DELIVERED: "Delivered",
   RECEIVED: "received",
   ACTIVE: "Active / In Use",
-  OVERDUE: "Overdue / Flagged",
-  RETURNED: "Returned - Waiting for Owner Clearance",
-  FLAGGED_ISSUE: "Flagged with Issue",
+  OVERDUE: "Overdue",
+  RETURNED: "Returned - Waiting for Owner Confirmation",
+  DAMAGED: "Damaged / Under Review",
+  // Backward-compatible alias for the older flag-issue route.
+  FLAGGED_ISSUE: "Damaged / Under Review",
   COMPLETED: "Completed",
   DECLINED: "Declined",
   CANCELLED: "cancelled",
@@ -32,20 +34,30 @@ export const ACTIVE_VEHICLE_BLOCKING_STATUSES = [
   BOOKING_STATUSES.RECEIVED,
   BOOKING_STATUSES.ACTIVE,
   BOOKING_STATUSES.OVERDUE,
+  "Overdue / Flagged",
   BOOKING_STATUSES.RETURNED,
-  BOOKING_STATUSES.FLAGGED_ISSUE,
+  "Returned - Waiting for Owner Clearance",
+  BOOKING_STATUSES.DAMAGED,
+  "Flagged with Issue",
 ];
 
+/**
+ * Normalizes legacy status strings to the Clean Showroom canonical status values.
+ */
 export function normalizeBookingStatus(status: string): string {
   if (!status) return BOOKING_STATUSES.WAITING_CONFIRMATION;
   if (status === LEGACY_CANCELLED || status.toLowerCase() === "cancelled") {
     return BOOKING_STATUSES.CANCELLED;
   }
+  if (status === "Overdue / Flagged") return BOOKING_STATUSES.OVERDUE;
+  if (status === "Returned - Waiting for Owner Clearance") return BOOKING_STATUSES.RETURNED;
+  if (status === "Flagged with Issue") return BOOKING_STATUSES.DAMAGED;
   return status;
 }
 
 export function isCancelledStatus(status: string): boolean {
-  return status === BOOKING_STATUSES.CANCELLED || status === LEGACY_CANCELLED;
+  const s = normalizeBookingStatus(status);
+  return s === BOOKING_STATUSES.CANCELLED;
 }
 
 export function isInactiveBookingStatus(status: string): boolean {
@@ -70,7 +82,7 @@ export function isActiveLifecycleStatus(status: string): boolean {
     s === BOOKING_STATUSES.ACTIVE ||
     s === BOOKING_STATUSES.OVERDUE ||
     s === BOOKING_STATUSES.RETURNED ||
-    s === BOOKING_STATUSES.FLAGGED_ISSUE
+    s === BOOKING_STATUSES.DAMAGED
   );
 }
 
@@ -85,19 +97,23 @@ export function isDeletableBookingStatus(status: string): boolean {
 }
 
 export const STATUS_DISPLAY_LABELS: Record<string, string> = {
-  [BOOKING_STATUSES.WAITING_CONFIRMATION]: "Waiting for Confirmation",
-  [BOOKING_STATUSES.WAITING_PAYMENT]: "Waiting for Initial Payment",
-  [BOOKING_STATUSES.ACCEPTED_WAITING_DELIVERY]: "Accepted · Waiting for Delivery",
+  [BOOKING_STATUSES.WAITING_CONFIRMATION]: "Booked Waiting for Confirmation",
+  [BOOKING_STATUSES.WAITING_PAYMENT]: "Booked Waiting for initial Payment",
+  [BOOKING_STATUSES.ACCEPTED_WAITING_DELIVERY]: "Accepted Waiting for Delivery",
   [BOOKING_STATUSES.DELIVERED]: "Delivered",
   [BOOKING_STATUSES.RECEIVED]: "Received",
   [BOOKING_STATUSES.ACTIVE]: "Active / In Use",
-  [BOOKING_STATUSES.OVERDUE]: "Overdue / Flagged",
-  [BOOKING_STATUSES.RETURNED]: "Returned — Waiting for Owner Clearance",
-  [BOOKING_STATUSES.FLAGGED_ISSUE]: "Flagged with Issue",
-  [BOOKING_STATUSES.COMPLETED]: "Completed",
+  [BOOKING_STATUSES.OVERDUE]: "Overdue",
+  [BOOKING_STATUSES.RETURNED]: "Returned — Waiting for Owner Confirmation",
+  [BOOKING_STATUSES.DAMAGED]: "Damaged / Under Review",
+  [BOOKING_STATUSES.COMPLETED]: "Completed & Cleared",
   [BOOKING_STATUSES.DECLINED]: "Declined",
   [BOOKING_STATUSES.CANCELLED]: "Cancelled",
   [LEGACY_CANCELLED]: "Cancelled",
+  // Legacy keys mapped for display
+  "Overdue / Flagged": "Overdue",
+  "Returned - Waiting for Owner Clearance": "Returned — Waiting for Owner Confirmation",
+  "Flagged with Issue": "Damaged / Under Review",
 };
 
 /**
@@ -158,41 +174,37 @@ export function canTransitionStatus(
   return false;
 }
 
+/**
+ * Clean Showroom status badge colours:
+ * Emerald (#059669 / #ECFDF5), Amber (#D97706 / #FEF3C7), Rose (#DC2626 / #FEE2E2)
+ */
 export function getStatusBadgeClass(status: string): string {
   const s = normalizeBookingStatus(status);
   switch (s) {
     case BOOKING_STATUSES.WAITING_CONFIRMATION:
-      return "bg-[#2A2F36] text-[#F4F1EA] border border-[#3E4550]";
     case BOOKING_STATUSES.WAITING_PAYMENT:
-      return "bg-[#F5C518]/20 text-[#7A5900] border border-[#F5C518]";
+    case BOOKING_STATUSES.RETURNED:
+      return "bg-[#FEF3C7] text-[#92400E] border border-[#F59E0B]/30";
     case BOOKING_STATUSES.ACCEPTED_WAITING_DELIVERY:
     case BOOKING_STATUSES.DELIVERED:
-      return "bg-[#1F7A4D]/15 text-[#175C3A] border border-[#1F7A4D]/40";
     case BOOKING_STATUSES.ACTIVE:
-      return "bg-[#F5C518] text-[#0D0F12] border border-[#0D0F12]/20";
-    case BOOKING_STATUSES.OVERDUE:
-      return "bg-[#C2412D] text-[#F4F1EA] border border-[#9A3120]";
-    case BOOKING_STATUSES.RETURNED:
-      return "bg-[#F4F1EA] text-[#111418] border border-[#111418]";
-    case BOOKING_STATUSES.FLAGGED_ISSUE:
-      return "bg-[#D98A1F] text-[#0D0F12] border border-[#A6650D]";
-    case BOOKING_STATUSES.COMPLETED:
-      return "bg-[#0D0F12] text-[#F4F1EA] border border-[#0D0F12]";
     case BOOKING_STATUSES.RECEIVED:
-      return "bg-[#1F7A4D] text-[#F4F1EA] border border-[#1F7A4D]";
+      return "bg-[#ECFDF5] text-[#065F46] border border-[#059669]/25";
+    case BOOKING_STATUSES.COMPLETED:
+      return "bg-[#0F3D2E] text-white border border-[#0F3D2E]";
+    case BOOKING_STATUSES.OVERDUE:
+    case BOOKING_STATUSES.DAMAGED:
     case BOOKING_STATUSES.DECLINED:
-      return "bg-[#C2412D]/15 text-[#9A3120] border border-[#C2412D]/40";
     case BOOKING_STATUSES.CANCELLED:
-      return "bg-[#C2412D]/10 text-[#9A3120] border border-[#C2412D]/30";
+      return "bg-[#FEE2E2] text-[#991B1B] border border-[#DC2626]/25";
     default:
-      return "bg-[#E9E4D8] text-[#111418] border border-[#D8D2C4]";
+      return "bg-[#F6F5F2] text-[#14171A] border border-[#E5E7EB]";
   }
 }
 
 export function getReturnDueAt(endDate: Date | string): Date {
   const d = new Date(endDate);
   if (Number.isNaN(d.getTime())) return new Date();
-  // End of the return due day (23:59:59.999)
   return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999);
 }
 

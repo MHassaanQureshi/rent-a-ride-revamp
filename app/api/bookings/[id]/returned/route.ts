@@ -13,21 +13,27 @@ export async function POST(
     if (authRes || !sessionUser) return authRes!;
 
     const { id } = await params;
-    const { doc, isRenter, isProviderOwner, response } = await loadBookingWithAccess(id, sessionUser);
+    const { doc, isRenter, response } = await loadBookingWithAccess(id, sessionUser);
     if (response || !doc) return response!;
+
+    if (!isRenter) {
+      return apiError(
+        "FORBIDDEN",
+        "Only the customer of this booking can mark the trip complete / returned.",
+        403
+      );
+    }
 
     const current = normalizeBookingStatus(doc.Delivery_status);
     if (current !== BOOKING_STATUSES.ACTIVE && current !== BOOKING_STATUSES.OVERDUE) {
       return apiError(
         "INVALID_TRANSITION",
-        `Cannot mark Returned from status "${current}".`,
+        `Cannot mark returned from status "${current}".`,
         409
       );
     }
 
     const now = new Date();
-    const actor: "renter" | "provider" = isProviderOwner && !isRenter ? "provider" : "renter";
-
     doc.returnedAt = now;
     doc.Delivery_status = BOOKING_STATUSES.RETURNED;
     doc.statusHistory = [
@@ -35,18 +41,18 @@ export async function POST(
       {
         status: BOOKING_STATUSES.RETURNED,
         at: now,
-        by: actor,
-        note: actor === "provider" ? "Provider marked vehicle returned." : "Renter marked vehicle returned.",
+        by: "customer",
+        note: "Customer marked trip complete / returned.",
       },
     ];
     await doc.save();
 
-    const overdueDays = doc.overdueFlaggedAt
+    const overdueDays = doc.overdueAt || doc.overdueFlaggedAt
       ? computeOverdueDays(doc.returnDueAt, doc.returnedAt, now)
       : 0;
 
     return NextResponse.json({
-      message: "Vehicle marked as returned — waiting for owner clearance.",
+      message: "Trip marked returned — waiting for owner confirmation.",
       updatedBooking: { ...doc.toObject(), overdueDays },
     });
   } catch (err) {

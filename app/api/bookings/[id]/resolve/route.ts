@@ -18,14 +18,14 @@ export async function POST(
     if (response || !doc) return response!;
 
     if (!isProviderOwner) {
-      return apiError("FORBIDDEN", "Only the vehicle provider can resolve this issue.", 403);
+      return apiError("FORBIDDEN", "Only the vehicle owner can resolve this booking.", 403);
     }
 
     const current = normalizeBookingStatus(doc.Delivery_status);
-    if (current !== BOOKING_STATUSES.FLAGGED_ISSUE) {
+    if (current !== BOOKING_STATUSES.DAMAGED) {
       return apiError(
         "INVALID_TRANSITION",
-        `Cannot resolve issue from status "${current}".`,
+        `Cannot resolve and close from status "${current}".`,
         409
       );
     }
@@ -37,13 +37,15 @@ export async function POST(
     }
 
     const now = new Date();
-    doc.issueFlag = {
-      active: false,
-      reason: doc.issueFlag?.reason || "",
-      flaggedAt: doc.issueFlag?.flaggedAt || now,
-      resolvedAt: now,
-      resolutionNote: parsed.data.resolutionNote || "Resolved by provider.",
-    };
+    if (doc.damageReport) {
+      doc.damageReport.resolvedAt = now;
+      doc.damageReport.resolutionNote = parsed.data.resolutionNote || "Resolved and closed by owner.";
+    }
+    if (doc.issueFlag?.active) {
+      doc.issueFlag.active = false;
+      doc.issueFlag.resolvedAt = now;
+      doc.issueFlag.resolutionNote = parsed.data.resolutionNote || "Resolved and closed by owner.";
+    }
     doc.finalPaymentConfirmed = Boolean(parsed.data.finalPaymentConfirmed);
     if (parsed.data.finalPaymentConfirmed) {
       doc.remainingBalanceStatus = "paid";
@@ -56,13 +58,13 @@ export async function POST(
         status: BOOKING_STATUSES.COMPLETED,
         at: now,
         by: "provider",
-        note: parsed.data.resolutionNote || "Issue resolved and booking completed.",
+        note: parsed.data.resolutionNote || "Damage resolved & booking closed.",
       },
     ];
     await doc.save();
 
     return NextResponse.json({
-      message: "Issue resolved and booking marked Completed.",
+      message: "Booking resolved and closed.",
       updatedBooking: doc,
     });
   } catch (err) {

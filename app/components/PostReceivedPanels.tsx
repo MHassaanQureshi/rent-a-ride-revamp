@@ -1,164 +1,432 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
-import { Star, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Star, Upload, X } from "lucide-react";
+import BottomSheet from "./motion/BottomSheet";
+import { formatDateTime } from "@/lib/constants";
 
-function PanelShell({
-  open,
-  title,
-  kicker,
-  onClose,
-  children,
+const MAX_FILE_SIZE = 5 * 1024 * 1024;
+const ALLOWED_TYPES = ["image/png", "image/jpeg", "image/webp"];
+
+const toBase64 = (file: File): Promise<string> =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.readAsDataURL(file);
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = (err) => reject(err);
+  });
+
+export interface DamageReportData {
+  description?: string;
+  photos?: string[];
+  repairNote?: string;
+  reportedAt?: string;
+  resolvedAt?: string;
+  resolutionNote?: string;
+}
+
+export function DamageReportCard({
+  report,
+  title = "Damage reported by the owner",
 }: {
-  open: boolean;
-  title: string;
-  kicker: string;
-  onClose: () => void;
-  children: React.ReactNode;
+  report?: DamageReportData | null;
+  title?: string;
 }) {
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  if (!report?.description) return null;
+  const photos = Array.isArray(report.photos) ? report.photos.filter(Boolean) : [];
 
   return (
-    <AnimatePresence>
-      {open && (
-        <div
-          className="fixed inset-0 z-[92] flex items-end sm:items-center justify-center sm:p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label={title}
-        >
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={onClose}
-            className="absolute inset-0 bg-[#0D0F12]/75"
-          />
-          <motion.div
-            initial={{ opacity: 0, y: 24 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 16 }}
-            transition={{ duration: 0.2, ease: [0.2, 0.7, 0.2, 1] }}
-            className="relative z-10 w-full sm:max-w-md bg-[#F4F1EA] text-[#111418] border border-[#D8D2C4] rounded-t-[10px] sm:rounded-[6px] p-6 shadow-2xl max-h-[90vh] overflow-y-auto"
-          >
-            <div className="flex items-start justify-between gap-3 mb-4">
-              <div>
-                <p className="poster-kicker text-[#5B616B]">{kicker}</p>
-                <h3 className="poster-h3 text-[#111418] mt-1">{title}</h3>
-              </div>
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Close panel"
-                className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-[4px] border border-[#D8D2C4] hover:border-[#111418]"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            {children}
-          </motion.div>
+    <div className="bg-[#FEE2E2]/65 border border-[#DC2626]/25 rounded-[18px] p-4 space-y-3">
+      <div className="flex items-start gap-2.5">
+        <AlertTriangle className="w-4 h-4 text-[#DC2626] shrink-0 mt-0.5" />
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-bold uppercase tracking-wider text-[#991B1B]">{title}</p>
+          <p className="text-sm text-[#14171A] mt-1 leading-relaxed">{report.description}</p>
+          {report.repairNote && (
+            <p className="text-xs font-medium text-[#991B1B] mt-2">
+              <strong>Repair / deduction note:</strong> {report.repairNote}
+            </p>
+          )}
+          {report.reportedAt && (
+            <p className="text-[11px] text-[#64748B] mt-1">
+              Reported: {formatDateTime(report.reportedAt)}
+            </p>
+          )}
+        </div>
+      </div>
+
+      {photos.length > 0 && (
+        <div className="flex gap-2.5 overflow-x-auto no-scrollbar pb-1">
+          {photos.map((src, i) => (
+            <a
+              key={i}
+              href={src}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-20 h-16 shrink-0 rounded-[10px] overflow-hidden border border-[#DC2626]/25 bg-white"
+            >
+              <img src={src} alt={`Damage photo ${i + 1}`} className="w-full h-full object-cover" />
+            </a>
+          ))}
         </div>
       )}
-    </AnimatePresence>
+
+      {report.resolvedAt && (
+        <div className="pt-2.5 border-t border-[#DC2626]/20 text-xs text-[#065F46]">
+          <strong>Damage resolved on {formatDateTime(report.resolvedAt)}</strong>
+          {report.resolutionNote ? ` — ${report.resolutionNote}` : ""}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function ReturnVerificationSheet({
+  open,
+  vehicleName,
+  vehicleImage,
+  returnedAt,
+  loading,
+  onClose,
+  onClearBooking,
+  onReportDamage,
+}: {
+  open: boolean;
+  vehicleName: string;
+  vehicleImage?: string;
+  returnedAt?: string;
+  loading: boolean;
+  onClose: () => void;
+  onClearBooking: (payload: { conditionNote: string; finalPaymentConfirmed: boolean }) => void;
+  onReportDamage: (payload: { description: string; photos: string[]; repairNote: string }) => void;
+}) {
+  const [choice, setChoice] = useState<"none" | "damage" | null>(null);
+  const [conditionNote, setConditionNote] = useState("");
+  const [finalPaymentConfirmed, setFinalPaymentConfirmed] = useState(true);
+
+  const [description, setDescription] = useState("");
+  const [repairNote, setRepairNote] = useState("");
+  const [photoFiles, setPhotoFiles] = useState<File[]>([]);
+  const [photoPreviews, setPhotoPreviews] = useState<string[]>([]);
+  const [err, setErr] = useState("");
+
+  useEffect(() => {
+    if (open) {
+      setChoice(null);
+      setConditionNote("");
+      setFinalPaymentConfirmed(true);
+      setDescription("");
+      setRepairNote("");
+      setPhotoFiles([]);
+      setPhotoPreviews([]);
+      setErr("");
+    }
+  }, [open]);
+
+  const handlePhotos = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const incoming = Array.from(e.target.files || []);
+    const valid: File[] = [];
+    const previews: string[] = [];
+    for (const file of incoming) {
+      if (!ALLOWED_TYPES.includes(file.type)) {
+        setErr("Only PNG, JPG or WEBP damage photos are allowed.");
+        continue;
+      }
+      if (file.size > MAX_FILE_SIZE) {
+        setErr("Each damage photo must be 5MB or smaller.");
+        continue;
+      }
+      if (photoFiles.length + valid.length >= 6) break;
+      valid.push(file);
+      previews.push(URL.createObjectURL(file));
+    }
+    setPhotoFiles((p) => [...p, ...valid]);
+    setPhotoPreviews((p) => [...p, ...previews]);
+  };
+
+  const removePhoto = (idx: number) => {
+    setPhotoFiles((p) => p.filter((_, i) => i !== idx));
+    setPhotoPreviews((p) => p.filter((_, i) => i !== idx));
+  };
+
+  const submitDamage = async () => {
+    if (description.trim().length < 3) {
+      setErr("Please describe what is damaged (at least 3 characters).");
+      return;
+    }
+    setErr("");
+    const encoded = await Promise.all(photoFiles.map((f) => toBase64(f)));
+    onReportDamage({
+      description: description.trim(),
+      photos: encoded,
+      repairNote: repairNote.trim(),
+    });
+  };
+
+  return (
+    <BottomSheet
+      open={open}
+      onClose={onClose}
+      kicker="Return Verification"
+      title="Return check"
+      maxWidthClass="md:max-w-[560px]"
+    >
+      <div className="space-y-5">
+        <div className="flex items-center gap-3.5 bg-[#F6F5F2] rounded-[16px] p-3.5 border border-[#E5E7EB]">
+          {vehicleImage && (
+            <img src={vehicleImage} alt={vehicleName} className="w-16 h-12 rounded-[10px] object-cover shrink-0" />
+          )}
+          <div className="min-w-0">
+            <p className="font-display text-lg text-[#14171A] truncate">{vehicleName}</p>
+            <p className="text-xs text-[#64748B]">
+              Returned on: {formatDateTime(returnedAt)}
+            </p>
+          </div>
+        </div>
+
+        {/* Two Big Choice Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              setChoice("none");
+              setErr("");
+            }}
+            aria-pressed={choice === "none"}
+            className={`p-5 rounded-[20px] border-2 text-left transition-colors ${
+              choice === "none"
+                ? "border-[#059669] bg-[#ECFDF5]"
+                : "border-[#E5E7EB] bg-white hover:border-[#059669]/50"
+            }`}
+          >
+            <CheckCircle2 className="w-6 h-6 text-[#059669] mb-2" />
+            <p className="font-bold text-sm text-[#14171A]">No Damage — Clear Booking</p>
+            <p className="text-xs text-[#64748B] mt-1">The vehicle is in good condition.</p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setChoice("damage");
+              setErr("");
+            }}
+            aria-pressed={choice === "damage"}
+            className={`p-5 rounded-[20px] border-2 text-left transition-colors ${
+              choice === "damage"
+                ? "border-[#DC2626] bg-[#FEE2E2]/70"
+                : "border-[#E5E7EB] bg-white hover:border-[#DC2626]/50"
+            }`}
+          >
+            <AlertTriangle className="w-6 h-6 text-[#DC2626] mb-2" />
+            <p className="font-bold text-sm text-[#14171A]">Report Damage</p>
+            <p className="text-xs text-[#64748B] mt-1">Add what is damaged.</p>
+          </button>
+        </div>
+
+        {/* Option A: Clear Booking */}
+        {choice === "none" && (
+          <div className="space-y-4 pt-2 border-t border-[#E5E7EB]">
+            <div>
+              <label className="block text-xs font-semibold text-[#64748B] mb-1.5">
+                Condition note (optional)
+              </label>
+              <textarea
+                rows={2}
+                maxLength={500}
+                value={conditionNote}
+                onChange={(e) => setConditionNote(e.target.value)}
+                placeholder="e.g., Clean condition, no scratches, fuel level matched."
+                className="w-full p-3.5 rounded-[14px] border border-[#E5E7EB] bg-white text-sm resize-none outline-none focus:border-[#0F3D2E]"
+              />
+            </div>
+
+            <label className="flex items-start gap-2.5 cursor-pointer bg-[#F6F5F2] rounded-[14px] p-3.5">
+              <input
+                type="checkbox"
+                checked={finalPaymentConfirmed}
+                onChange={(e) => setFinalPaymentConfirmed(e.target.checked)}
+                className="mt-0.5 w-4 h-4 accent-[#0F3D2E]"
+              />
+              <span className="text-sm text-[#14171A] font-medium">
+                Remaining 50% balance confirmed paid
+              </span>
+            </label>
+
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() =>
+                onClearBooking({
+                  conditionNote: conditionNote.trim(),
+                  finalPaymentConfirmed,
+                })
+              }
+              className="w-full min-h-[50px] bg-[#0F3D2E] hover:bg-[#0B2E22] text-white rounded-full font-semibold text-sm transition-colors disabled:opacity-50"
+            >
+              {loading ? "Clearing..." : "Clear Booking"}
+            </button>
+          </div>
+        )}
+
+        {/* Option B: Damage Report Form */}
+        {choice === "damage" && (
+          <div className="space-y-4 pt-2 border-t border-[#E5E7EB]">
+            <div>
+              <label className="block text-xs font-semibold text-[#64748B] mb-1.5">
+                Damage description *
+              </label>
+              <textarea
+                rows={3}
+                maxLength={1000}
+                value={description}
+                onChange={(e) => {
+                  setDescription(e.target.value);
+                  setErr("");
+                }}
+                placeholder="Describe what is damaged..."
+                className="w-full p-3.5 rounded-[14px] border border-[#E5E7EB] bg-white text-sm resize-none outline-none focus:border-[#DC2626]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#64748B] mb-1.5">
+                Damage photos (optional, up to 6)
+              </label>
+              <label className="inline-flex min-h-[44px] items-center gap-2 px-4 rounded-full border border-[#E5E7EB] bg-[#F6F5F2] hover:bg-[#E5E7EB]/60 text-sm font-semibold text-[#14171A] cursor-pointer">
+                <Upload className="w-4 h-4 text-[#DC2626]" />
+                Add Photos
+                <input
+                  type="file"
+                  multiple
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={handlePhotos}
+                  className="hidden"
+                />
+              </label>
+
+              {photoPreviews.length > 0 && (
+                <div className="flex gap-2.5 flex-wrap mt-3">
+                  {photoPreviews.map((src, i) => (
+                    <div key={i} className="relative w-20 h-16">
+                      <img src={src} alt={`Damage preview ${i + 1}`} className="w-full h-full object-cover rounded-[10px] border border-[#E5E7EB]" />
+                      <button
+                        type="button"
+                        onClick={() => removePhoto(i)}
+                        aria-label="Remove photo"
+                        className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-[#DC2626] text-white flex items-center justify-center"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#64748B] mb-1.5">
+                Repair / deduction note (optional)
+              </label>
+              <input
+                type="text"
+                maxLength={500}
+                value={repairNote}
+                onChange={(e) => setRepairNote(e.target.value)}
+                placeholder="e.g., Estimated repair PKR 8,000"
+                className="w-full h-[48px] px-4 rounded-[14px] border border-[#E5E7EB] bg-white text-sm outline-none focus:border-[#DC2626]"
+              />
+            </div>
+
+            {err && <p className="text-xs font-medium text-[#DC2626]">{err}</p>}
+
+            <button
+              type="button"
+              disabled={loading}
+              onClick={submitDamage}
+              className="w-full min-h-[50px] bg-[#DC2626] hover:bg-[#B91C1C] text-white rounded-full font-semibold text-sm transition-colors disabled:opacity-50"
+            >
+              {loading ? "Sending..." : "Send Damage Report"}
+            </button>
+          </div>
+        )}
+      </div>
+    </BottomSheet>
   );
 }
 
 export function ClearancePanel({
   open,
   vehicleName,
-  loading,
   mode = "complete",
+  loading,
   onClose,
   onSubmit,
 }: {
   open: boolean;
   vehicleName: string;
-  loading: boolean;
   mode?: "complete" | "resolve";
+  loading: boolean;
   onClose: () => void;
   onSubmit: (payload: { note: string; finalPaymentConfirmed: boolean }) => void;
 }) {
   const [note, setNote] = useState("");
-  const [finalPaymentConfirmed, setFinalPaymentConfirmed] = useState(mode === "resolve");
+  const [finalPaymentConfirmed, setFinalPaymentConfirmed] = useState(true);
 
   useEffect(() => {
     if (open) {
       setNote("");
-      setFinalPaymentConfirmed(mode === "resolve");
+      setFinalPaymentConfirmed(true);
     }
-  }, [open, mode]);
+  }, [open]);
 
   return (
-    <PanelShell
+    <BottomSheet
       open={open}
-      kicker={mode === "resolve" ? "Issue Resolution" : "Owner Clearance"}
-      title={mode === "resolve" ? "Resolve & Complete" : "Clear & Complete Booking"}
       onClose={onClose}
+      kicker={mode === "resolve" ? "Close Review" : "Return Verification"}
+      title={mode === "resolve" ? "Resolved & Closed" : "Clear Booking"}
+      maxWidthClass="md:max-w-md"
     >
-      <p className="text-sm text-[#5B616B] mb-5">
-        Vehicle: <strong className="text-[#111418]">{vehicleName}</strong>. Completing this
-        booking immediately frees the vehicle for new rentals.
+      <p className="text-sm text-[#64748B] mb-4">
+        {mode === "resolve"
+          ? `Mark the damage review for ${vehicleName} as resolved.`
+          : `Confirm that ${vehicleName} was received back with no damage.`}
       </p>
-
       <div className="space-y-4">
-        <div>
-          <label className="block poster-kicker text-[#5B616B] mb-1.5">
-            {mode === "resolve" ? "Resolution note (optional)" : "Condition note (optional)"}
-          </label>
-          <textarea
-            rows={3}
-            maxLength={500}
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder="e.g., Returned clean, fuel full, no damage."
-            className="w-full p-3 rounded-[4px] border border-[#D8D2C4] bg-white text-sm text-[#111418] resize-none"
-          />
-        </div>
-
-        <label className="flex items-start gap-2.5 cursor-pointer bg-white border border-[#D8D2C4] rounded-[4px] p-3">
+        <textarea
+          rows={3}
+          maxLength={500}
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder={mode === "resolve" ? "Resolution note (optional)" : "Condition note (optional)"}
+          className="w-full p-3.5 rounded-[14px] border border-[#E5E7EB] bg-white text-sm resize-none outline-none focus:border-[#0F3D2E]"
+        />
+        <label className="flex items-start gap-2.5 cursor-pointer bg-[#F6F5F2] rounded-[14px] p-3.5">
           <input
             type="checkbox"
             checked={finalPaymentConfirmed}
             onChange={(e) => setFinalPaymentConfirmed(e.target.checked)}
-            className="mt-0.5 w-4 h-4 accent-[#0D0F12]"
+            className="mt-0.5 w-4 h-4 accent-[#0F3D2E]"
           />
-          <span className="text-sm text-[#111418] font-medium">
-            Final payment confirmed (remaining 50% balance paid)
+          <span className="text-sm font-medium text-[#14171A]">
+            {mode === "resolve" ? "Final settlement / payment confirmed" : "Remaining 50% balance confirmed paid"}
           </span>
         </label>
-
-        <div className="ticket-divider pt-4 flex flex-col-reverse sm:flex-row gap-2.5 sm:justify-end">
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={loading}
-            className="min-h-[44px] px-5 rounded-[6px] border border-[#111418]/25 text-sm font-semibold"
-          >
+        <div className="flex flex-col-reverse sm:flex-row gap-2.5 sm:justify-end pt-2">
+          <button type="button" onClick={onClose} disabled={loading} className="min-h-[46px] px-5 rounded-full border border-[#E5E7EB] text-sm font-semibold">
             Cancel
           </button>
           <button
             type="button"
             disabled={loading}
             onClick={() => onSubmit({ note: note.trim(), finalPaymentConfirmed })}
-            className="min-h-[44px] px-5 rounded-[6px] bg-[#1F7A4D] hover:bg-[#175C3A] text-[#F4F1EA] text-sm font-bold disabled:opacity-50"
+            className="min-h-[46px] px-6 rounded-full bg-[#0F3D2E] hover:bg-[#0B2E22] text-white text-sm font-semibold disabled:opacity-50"
           >
-            {loading
-              ? "Saving..."
-              : mode === "resolve"
-              ? "Resolve & Complete"
-              : "Clear & Complete"}
+            {loading ? "Saving..." : mode === "resolve" ? "Resolved & Closed" : "Clear Booking"}
           </button>
         </div>
       </div>
-    </PanelShell>
+    </BottomSheet>
   );
 }
 
@@ -176,70 +444,142 @@ export function FlagIssuePanel({
   onSubmit: (reason: string) => void;
 }) {
   const [reason, setReason] = useState("");
-  const [err, setErr] = useState("");
+  const [error, setError] = useState("");
 
   useEffect(() => {
     if (open) {
       setReason("");
-      setErr("");
+      setError("");
     }
   }, [open]);
 
-  const handleConfirm = () => {
-    if (reason.trim().length < 3) {
-      setErr("Please write a short reason (at least 3 characters).");
-      return;
+  return (
+    <BottomSheet open={open} onClose={onClose} kicker="Damage Check" title="Report Damage" maxWidthClass="md:max-w-md">
+      <p className="text-sm text-[#64748B] mb-4">
+        Describe the damage reported for <strong className="text-[#14171A]">{vehicleName}</strong>.
+      </p>
+      <div className="space-y-4">
+        <textarea
+          rows={4}
+          maxLength={500}
+          value={reason}
+          onChange={(e) => {
+            setReason(e.target.value);
+            setError("");
+          }}
+          placeholder="What is damaged?"
+          className="w-full p-3.5 rounded-[14px] border border-[#DC2626]/30 bg-white text-sm resize-none outline-none focus:border-[#DC2626]"
+        />
+        {error && <p className="text-xs font-medium text-[#DC2626]">{error}</p>}
+        <div className="flex flex-col-reverse sm:flex-row gap-2.5 sm:justify-end pt-2">
+          <button type="button" onClick={onClose} disabled={loading} className="min-h-[46px] px-5 rounded-full border border-[#E5E7EB] text-sm font-semibold">
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => {
+              if (reason.trim().length < 3) {
+                setError("Please describe what is damaged.");
+                return;
+              }
+              onSubmit(reason.trim());
+            }}
+            className="min-h-[46px] px-6 rounded-full bg-[#DC2626] hover:bg-[#B91C1C] text-white text-sm font-semibold disabled:opacity-50"
+          >
+            {loading ? "Sending..." : "Send Damage Report"}
+          </button>
+        </div>
+      </div>
+    </BottomSheet>
+  );
+}
+
+export function ResolvePanel({
+  open,
+  vehicleName,
+  loading,
+  onClose,
+  onSubmit,
+}: {
+  open: boolean;
+  vehicleName: string;
+  loading: boolean;
+  onClose: () => void;
+  onSubmit: (payload: { resolutionNote: string; finalPaymentConfirmed: boolean }) => void;
+}) {
+  const [resolutionNote, setResolutionNote] = useState("");
+  const [finalPaymentConfirmed, setFinalPaymentConfirmed] = useState(true);
+
+  useEffect(() => {
+    if (open) {
+      setResolutionNote("");
+      setFinalPaymentConfirmed(true);
     }
-    onSubmit(reason.trim());
-  };
+  }, [open]);
 
   return (
-    <PanelShell open={open} kicker="Owner Hold" title="Flag Issue" onClose={onClose}>
-      <p className="text-sm text-[#5B616B] mb-4">
-        Hold <strong className="text-[#111418]">{vehicleName}</strong> on{" "}
-        <strong>Flagged with Issue</strong> until the problem is settled. The renter will see
-        this reason note.
+    <BottomSheet
+      open={open}
+      onClose={onClose}
+      kicker="Close Review"
+      title="Resolved & Closed"
+      maxWidthClass="md:max-w-md"
+    >
+      <p className="text-sm text-[#64748B] mb-4">
+        Mark the damage review for <strong className="text-[#14171A]">{vehicleName}</strong> as
+        resolved. This frees the vehicle immediately.
       </p>
 
       <div className="space-y-4">
         <div>
-          <label className="block poster-kicker text-[#5B616B] mb-1.5">
-            Reason *
+          <label className="block text-xs font-semibold text-[#64748B] mb-1.5">
+            Resolution note (optional)
           </label>
           <textarea
             rows={3}
             maxLength={500}
-            value={reason}
-            onChange={(e) => {
-              setReason(e.target.value);
-              setErr("");
-            }}
-            placeholder="Describe damage, missing balance, or other return issue..."
-            className="w-full p-3 rounded-[4px] border border-[#D8D2C4] bg-white text-sm text-[#111418] resize-none"
+            value={resolutionNote}
+            onChange={(e) => setResolutionNote(e.target.value)}
+            placeholder="e.g., Repair settled by customer."
+            className="w-full p-3.5 rounded-[14px] border border-[#E5E7EB] bg-white text-sm resize-none"
           />
-          {err && <p className="text-xs text-[#C2412D] mt-1">{err}</p>}
         </div>
 
-        <div className="ticket-divider pt-4 flex flex-col-reverse sm:flex-row gap-2.5 sm:justify-end">
+        <label className="flex items-start gap-2.5 cursor-pointer bg-[#F6F5F2] rounded-[14px] p-3.5">
+          <input
+            type="checkbox"
+            checked={finalPaymentConfirmed}
+            onChange={(e) => setFinalPaymentConfirmed(e.target.checked)}
+            className="mt-0.5 w-4 h-4 accent-[#0F3D2E]"
+          />
+          <span className="text-sm font-medium text-[#14171A]">
+            Final settlement / payment confirmed
+          </span>
+        </label>
+
+        <div className="flex flex-col-reverse sm:flex-row gap-2.5 sm:justify-end pt-2">
           <button
             type="button"
             onClick={onClose}
             disabled={loading}
-            className="min-h-[44px] px-5 rounded-[6px] border border-[#111418]/25 text-sm font-semibold"
+            className="min-h-[46px] px-5 rounded-full border border-[#E5E7EB] text-sm font-semibold"
           >
             Cancel
           </button>
           <button
             type="button"
             disabled={loading}
-            onClick={handleConfirm}
-            className="min-h-[44px] px-5 rounded-[6px] bg-[#D98A1F] hover:bg-[#BC7415] text-[#0D0F12] text-sm font-bold disabled:opacity-50"
+            onClick={() =>
+              onSubmit({ resolutionNote: resolutionNote.trim(), finalPaymentConfirmed })
+            }
+            className="min-h-[46px] px-6 rounded-full bg-[#0F3D2E] hover:bg-[#0B2E22] text-white text-sm font-semibold disabled:opacity-50"
           >
-            {loading ? "Saving..." : "Flag Issue"}
+            {loading ? "Closing..." : "Resolved & Closed"}
           </button>
         </div>
       </div>
-    </PanelShell>
+    </BottomSheet>
   );
 }
 
@@ -271,43 +611,45 @@ export function LateNotePanel({
   }, [open, initialNote, initialEscalated]);
 
   return (
-    <PanelShell open={open} kicker="Overdue Follow-up" title="Late-Return Note" onClose={onClose}>
-      <p className="text-sm text-[#5B616B] mb-4">
-        Record an update or escalate overdue booking for{" "}
-        <strong className="text-[#111418]">{vehicleName}</strong>.
+    <BottomSheet
+      open={open}
+      onClose={onClose}
+      kicker="Overdue Follow-up"
+      title="Late-return note"
+      maxWidthClass="md:max-w-md"
+    >
+      <p className="text-sm text-[#64748B] mb-4">
+        Add a short note for <strong className="text-[#14171A]">{vehicleName}</strong>.
       </p>
 
       <div className="space-y-4">
-        <div>
-          <label className="block poster-kicker text-[#5B616B] mb-1.5">Note</label>
-          <textarea
-            rows={3}
-            maxLength={500}
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder="e.g., Called renter, awaiting return confirmation..."
-            className="w-full p-3 rounded-[4px] border border-[#D8D2C4] bg-white text-sm text-[#111418] resize-none"
-          />
-        </div>
+        <textarea
+          rows={3}
+          maxLength={500}
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder="e.g., Called customer, awaiting return..."
+          className="w-full p-3.5 rounded-[14px] border border-[#E5E7EB] bg-white text-sm resize-none"
+        />
 
-        <label className="flex items-start gap-2.5 cursor-pointer bg-white border border-[#C2412D]/40 rounded-[4px] p-3">
+        <label className="flex items-start gap-2.5 cursor-pointer bg-[#FEE2E2]/60 rounded-[14px] p-3.5">
           <input
             type="checkbox"
             checked={escalated}
             onChange={(e) => setEscalated(e.target.checked)}
-            className="mt-0.5 w-4 h-4 accent-[#C2412D]"
+            className="mt-0.5 w-4 h-4 accent-[#DC2626]"
           />
-          <span className="text-sm text-[#9A3120] font-semibold">
-            Mark this overdue booking as Escalated
+          <span className="text-sm font-semibold text-[#991B1B]">
+            Mark as escalated
           </span>
         </label>
 
-        <div className="ticket-divider pt-4 flex flex-col-reverse sm:flex-row gap-2.5 sm:justify-end">
+        <div className="flex flex-col-reverse sm:flex-row gap-2.5 sm:justify-end pt-2">
           <button
             type="button"
             onClick={onClose}
             disabled={loading}
-            className="min-h-[44px] px-5 rounded-[6px] border border-[#111418]/25 text-sm font-semibold"
+            className="min-h-[46px] px-5 rounded-full border border-[#E5E7EB] text-sm font-semibold"
           >
             Cancel
           </button>
@@ -315,13 +657,13 @@ export function LateNotePanel({
             type="button"
             disabled={loading}
             onClick={() => onSubmit({ note: note.trim(), escalated })}
-            className="min-h-[44px] px-5 rounded-[6px] bg-[#C2412D] hover:bg-[#A63523] text-[#F4F1EA] text-sm font-bold disabled:opacity-50"
+            className="min-h-[46px] px-6 rounded-full bg-[#DC2626] hover:bg-[#B91C1C] text-white text-sm font-semibold disabled:opacity-50"
           >
             {loading ? "Saving..." : "Save Note"}
           </button>
         </div>
       </div>
-    </PanelShell>
+    </BottomSheet>
   );
 }
 
@@ -354,77 +696,75 @@ export function ReviewPanel({
     }
   }, [open, initialRating, initialReview]);
 
-  const handleSave = () => {
-    if (review.trim().length < 3) {
-      setErr("Please write a brief review (at least 3 characters).");
-      return;
-    }
-    onSubmit({ rating, review: review.trim() });
-  };
-
   return (
-    <PanelShell open={open} kicker="Optional Feedback" title="Leave a Review" onClose={onClose}>
-      <p className="text-sm text-[#5B616B] mb-4">
-        Share your experience with <strong className="text-[#111418]">{vehicleName}</strong>.
+    <BottomSheet
+      open={open}
+      onClose={onClose}
+      kicker="Optional Feedback"
+      title="Leave a Review"
+      maxWidthClass="md:max-w-md"
+    >
+      <p className="text-sm text-[#64748B] mb-4">
+        Share your experience with <strong className="text-[#14171A]">{vehicleName}</strong>.
       </p>
 
       <div className="space-y-4">
-        <div>
-          <p className="poster-kicker text-[#5B616B] mb-2">Rating</p>
-          <div className="flex items-center gap-1.5">
-            {[1, 2, 3, 4, 5].map((n) => (
-              <button
-                type="button"
-                key={n}
-                onClick={() => setRating(n)}
-                aria-label={`Rate ${n} star${n === 1 ? "" : "s"}`}
-                className="p-1.5 rounded-[4px] hover:bg-[#E9E4D8] transition-colors"
-              >
-                <Star
-                  className={`w-6 h-6 ${
-                    n <= rating ? "fill-[#F5C518] text-[#D9A700]" : "text-[#A7ADB6]"
-                  }`}
-                />
-              </button>
-            ))}
-          </div>
+        <div className="flex items-center gap-1.5">
+          {[1, 2, 3, 4, 5].map((n) => (
+            <button
+              type="button"
+              key={n}
+              onClick={() => setRating(n)}
+              aria-label={`Rate ${n} star${n === 1 ? "" : "s"}`}
+              className="p-1.5 rounded-full hover:bg-[#F6F5F2] transition-colors"
+            >
+              <Star
+                className={`w-6 h-6 ${
+                  n <= rating ? "fill-[#0F3D2E] text-[#0F3D2E]" : "text-[#CBD5E1]"
+                }`}
+              />
+            </button>
+          ))}
         </div>
 
-        <div>
-          <label className="block poster-kicker text-[#5B616B] mb-1.5">Review</label>
-          <textarea
-            rows={3}
-            maxLength={1000}
-            value={review}
-            onChange={(e) => {
-              setReview(e.target.value);
-              setErr("");
-            }}
-            placeholder="How was the vehicle and handover?"
-            className="w-full p-3 rounded-[4px] border border-[#D8D2C4] bg-white text-sm text-[#111418] resize-none"
-          />
-          {err && <p className="text-xs text-[#C2412D] mt-1">{err}</p>}
-        </div>
+        <textarea
+          rows={3}
+          maxLength={1000}
+          value={review}
+          onChange={(e) => {
+            setReview(e.target.value);
+            setErr("");
+          }}
+          placeholder="How was the vehicle and handover?"
+          className="w-full p-3.5 rounded-[14px] border border-[#E5E7EB] bg-white text-sm resize-none"
+        />
+        {err && <p className="text-xs text-[#DC2626]">{err}</p>}
 
-        <div className="ticket-divider pt-4 flex flex-col-reverse sm:flex-row gap-2.5 sm:justify-end">
+        <div className="flex flex-col-reverse sm:flex-row gap-2.5 sm:justify-end pt-2">
           <button
             type="button"
             onClick={onClose}
             disabled={loading}
-            className="min-h-[44px] px-5 rounded-[6px] border border-[#111418]/25 text-sm font-semibold"
+            className="min-h-[46px] px-5 rounded-full border border-[#E5E7EB] text-sm font-semibold"
           >
             Cancel
           </button>
           <button
             type="button"
             disabled={loading}
-            onClick={handleSave}
-            className="min-h-[44px] px-5 rounded-[6px] bg-[#F5C518] hover:bg-[#FFD84A] text-[#0D0F12] text-sm font-bold disabled:opacity-50"
+            onClick={() => {
+              if (review.trim().length < 3) {
+                setErr("Please write a brief review.");
+                return;
+              }
+              onSubmit({ rating, review: review.trim() });
+            }}
+            className="min-h-[46px] px-6 rounded-full bg-[#0F3D2E] text-white text-sm font-semibold disabled:opacity-50"
           >
             {loading ? "Saving..." : "Submit Review"}
           </button>
         </div>
       </div>
-    </PanelShell>
+    </BottomSheet>
   );
 }

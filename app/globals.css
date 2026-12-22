@@ -1,84 +1,96 @@
 @import "tailwindcss";
 
 @theme inline {
-  --color-tarmac: #0D0F12;
-  --color-tarmac-2: #161A1F;
-  --color-asphalt: #2A2F36;
-  --color-paper: #F4F1EA;
-  --color-paper-2: #E9E4D8;
-  --color-lane: #F5C518;
-  --color-lane-hover: #FFD84A;
-  --color-ink: #111418;
-  --color-ink-muted: #5B616B;
-  --color-line: #D8D2C4;
-  --color-line-dark: #2C323A;
-  --color-danger: #C2412D;
-  --color-ok: #1F7A4D;
+  --color-white: #FFFFFF;
+  --color-stone: #F6F5F2;
+  --color-border-soft: #E5E7EB;
+  --color-emerald-brand: #0F3D2E;
+  --color-emerald-hover: #0B2E22;
+  --color-emerald-tint: #ECFDF5;
+  --color-charcoal: #14171A;
+  --color-slate-muted: #64748B;
+  --color-status-ok: #059669;
+  --color-status-warn: #D97706;
+  --color-status-bad: #DC2626;
+  --color-ok-tint: #ECFDF5;
+  --color-warn-tint: #FEF3C7;
+  --color-bad-tint: #FEE2E2;
 
-  --color-background: var(--paper);
+  --color-background: var(--white);
   --color-foreground: var(--text);
-  --color-card: #ffffff;
+  --color-card: var(--white);
   --color-card-foreground: var(--text);
-  --color-popover: #ffffff;
+  --color-popover: var(--white);
   --color-popover-foreground: var(--text);
-  --color-primary: var(--lane);
-  --color-primary-foreground: var(--text);
-  --color-secondary: var(--paper-2);
+  --color-primary: var(--emerald);
+  --color-primary-foreground: #FFFFFF;
+  --color-secondary: var(--stone);
   --color-secondary-foreground: var(--text);
-  --color-muted: var(--paper-2);
+  --color-muted: var(--stone);
   --color-muted-foreground: var(--muted);
-  --color-accent: var(--lane);
-  --color-accent-foreground: var(--text);
-  --color-destructive: var(--danger);
-  --color-destructive-foreground: #F4F1EA;
-  --color-border: var(--line);
-  --color-input: var(--line);
+  --color-accent: var(--emerald-tint);
+  --color-accent-foreground: var(--emerald);
+  --color-destructive: var(--bad);
+  --color-destructive-foreground: #FFFFFF;
+  --color-border: var(--border);
+  --color-input: var(--border);
   --color-ring: var(--focus);
 
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
-  --radius-xl: 10px;
+  --radius-card: 24px;
+  --radius-input: 14px;
+  --radius-pill: 999px;
 
-  --font-display: var(--font-anton), "Anton", "Bebas Neue", Impact, sans-serif;
+  --font-display: var(--font-fraunces), "Fraunces", Georgia, serif;
   --font-body: var(--font-manrope), "Manrope", system-ui, sans-serif;
   --font-sans: var(--font-manrope), "Manrope", system-ui, sans-serif;
 }
 
 :root {
-  --tarmac: #0D0F12;
-  --tarmac-2: #161A1F;
-  --asphalt: #2A2F36;
-  --paper: #F4F1EA;
-  --paper-2: #E9E4D8;
-  --lane: #F5C518;
-  --lane-hover: #FFD84A;
-  --text: #111418;
-  --muted: #5B616B;
-  --text-on-dark: #F4F1EA;
-  --muted-on-dark: #A7ADB6;
-  --line: #D8D2C4;
-  --line-dark: #2C323A;
-  --danger: #C2412D;
-  --ok: #1F7A4D;
-  --focus: #F5C518;
-  --h1: clamp(2.5rem, 5.2vw, 4.5rem); /* max 72px at 1366x768 */
-  --h2: clamp(2rem, 4.2vw, 3.75rem);
-  --h3: clamp(1.25rem, 1rem + 0.6vw, 1.75rem);
+  --white: #FFFFFF;
+  --stone: #F6F5F2;
+  --border: #E5E7EB;
+  --glass: rgba(255, 255, 255, 0.88);
+  --emerald: #0F3D2E;
+  --emerald-hover: #0B2E22;
+  --emerald-tint: #ECFDF5;
+  --text: #14171A;
+  --muted: #64748B;
+  --ok: #059669;
+  --warn: #D97706;
+  --bad: #DC2626;
+  --ok-tint: #ECFDF5;
+  --warn-tint: #FEF3C7;
+  --bad-tint: #FEE2E2;
+  --focus: #0F3D2E;
+  --font-display: var(--font-fraunces), "Fraunces", Georgia, serif;
+  --font-body: var(--font-manrope), "Manrope", system-ui, sans-serif;
+  --h1: clamp(2rem, 4.6vw, 4.25rem); /* max 68px desktop */
+  --h2: clamp(1.75rem, 3.4vw, 3rem);
+  --h3: clamp(1.25rem, 1rem + 0.6vw, 1.6rem);
   --gutter: clamp(16px, 4vw, 48px);
-  --section: clamp(64px, 9vw, 128px);
-  --radius: 6px;
+  --section: clamp(56px, 8vw, 128px);
+  --radius-card: 24px;
+  --radius-input: 14px;
+  --radius-pill: 999px;
+  --shadow-soft: 0 6px 18px rgba(20, 23, 26, 0.05);
+  --shadow-float: 0 12px 30px rgba(20, 23, 26, 0.12);
+  --tabbar-h: 68px;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
-  --background: var(--paper);
+  --background: var(--white);
   --foreground: var(--text);
-  --border: var(--line);
-  --input: var(--line);
+  --input: var(--border);
   --ring: var(--focus);
+}
+
+@media (max-width: 767px) {
+  :root {
+    --h1: clamp(2rem, 9vw, 2.25rem);
+  }
 }
 
 @media (max-height: 800px) and (min-width: 1024px) {
   :root {
-    --h1: clamp(2.35rem, 6.8vh, 4.25rem);
+    --h1: clamp(2.5rem, 7.2vh, 4rem);
   }
 }
 
@@ -86,11 +98,12 @@ html {
   overflow-x: clip;
   scroll-behavior: smooth;
   font-family: var(--font-manrope), "Manrope", system-ui, sans-serif;
+  background-color: var(--white);
 }
 
 body {
   overflow-x: clip;
-  background-color: var(--tarmac);
+  background-color: var(--white);
   color: var(--text);
   min-height: 100vh;
   font-family: var(--font-manrope), "Manrope", system-ui, sans-serif;
@@ -99,109 +112,121 @@ body {
 }
 
 .font-display {
-  font-family: var(--font-anton), "Anton", "Bebas Neue", Impact, sans-serif;
-  letter-spacing: 0.015em;
+  font-family: var(--font-fraunces), "Fraunces", Georgia, serif;
+  font-weight: 400;
 }
 
-.poster-kicker {
+.showroom-kicker {
   font-size: 0.72rem;
   font-weight: 700;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
+  color: var(--muted);
 }
 
-.poster-h1 {
-  font-family: var(--font-anton), "Anton", "Bebas Neue", Impact, sans-serif;
+.showroom-h1 {
+  font-family: var(--font-fraunces), "Fraunces", Georgia, serif;
   font-size: var(--h1);
-  line-height: 0.96;
-  letter-spacing: 0.015em;
-  text-transform: uppercase;
+  font-weight: 400;
+  line-height: 1.06;
+  letter-spacing: -0.02em;
 }
 
-.poster-h2 {
-  font-family: var(--font-anton), "Anton", "Bebas Neue", Impact, sans-serif;
+.showroom-h2 {
+  font-family: var(--font-fraunces), "Fraunces", Georgia, serif;
   font-size: var(--h2);
-  line-height: 0.98;
-  letter-spacing: 0.015em;
-  text-transform: uppercase;
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: -0.015em;
 }
 
-.poster-h3 {
-  font-family: var(--font-anton), "Anton", "Bebas Neue", Impact, sans-serif;
+.showroom-h3 {
+  font-family: var(--font-fraunces), "Fraunces", Georgia, serif;
   font-size: var(--h3);
-  line-height: 1.05;
-  letter-spacing: 0.01em;
-  text-transform: uppercase;
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
 }
 
-/* Road dashed dividers */
-.road-dash-h {
-  background-image: repeating-linear-gradient(
-    to right,
-    currentColor 0,
-    currentColor 14px,
-    transparent 14px,
-    transparent 26px
-  );
-  height: 2px;
+.showroom-card {
+  background-color: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-soft);
 }
 
-.road-dash-v {
-  background-image: repeating-linear-gradient(
-    to bottom,
-    currentColor 0,
-    currentColor 14px,
-    transparent 14px,
-    transparent 26px
-  );
-  width: 2px;
+.frosted-bar {
+  background-color: var(--glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 
-/* Header link yellow dash hover */
-.nav-dash-link {
+/* Mobile bottom spacing helpers */
+.pb-tabbar {
+  padding-bottom: calc(var(--tabbar-h) + 32px + env(safe-area-inset-bottom));
+}
+@media (min-width: 768px) {
+  .pb-tabbar {
+    padding-bottom: 0;
+  }
+}
+
+.pb-sticky-action {
+  padding-bottom: calc(96px + env(safe-area-inset-bottom));
+}
+@media (min-width: 1024px) {
+  .pb-sticky-action {
+    padding-bottom: 4rem;
+  }
+}
+
+/* Header link emerald underline hover */
+.nav-emerald-link {
   position: relative;
 }
-.nav-dash-link::after {
+.nav-emerald-link::after {
   content: "";
   position: absolute;
   left: 0;
   right: 0;
   bottom: -4px;
   height: 2px;
-  background-color: var(--lane);
+  border-radius: 999px;
+  background-color: var(--emerald);
   transform: scaleX(0);
   transform-origin: left;
   transition: transform 0.22s var(--ease);
 }
-.nav-dash-link:hover::after,
-.nav-dash-link:focus-visible::after,
-.nav-dash-link[data-active="true"]::after {
+.nav-emerald-link:hover::after,
+.nav-emerald-link:focus-visible::after,
+.nav-emerald-link[data-active="true"]::after {
   transform: scaleX(1);
 }
 
 /* Why Choose Us desktop row hover */
-.poster-feature-row {
+.showroom-feature-row {
   transition: background-color 0.2s var(--ease), transform 0.2s var(--ease);
 }
-.poster-feature-row .poster-feature-num {
+.showroom-feature-row .showroom-feature-num {
   transition: color 0.2s var(--ease);
 }
 @media (hover: hover) and (pointer: fine) {
-  .poster-feature-row:hover {
-    background-color: rgba(233, 228, 216, 0.72);
-    transform: translateX(8px);
+  .showroom-feature-row:hover {
+    background-color: var(--stone);
+    transform: translateX(6px);
   }
-  .poster-feature-row:hover .poster-feature-num {
-    color: var(--lane);
+  .showroom-feature-row:hover .showroom-feature-num {
+    color: var(--emerald);
   }
 }
 
-/* Ticket panel dashed cut line */
-.ticket-divider {
-  border-top: 1px dashed var(--line);
+/* Hide scrollbars cleanly for horizontal pill rows */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
-.ticket-divider-dark {
-  border-top: 1px dashed var(--line-dark);
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 /* Focus visibility */
@@ -210,25 +235,26 @@ body {
   outline-offset: 2px;
 }
 
-/* Calendar overrides for Road Poster theme */
+/* Calendar overrides for Clean Showroom theme */
 [data-slot="calendar"] {
-  --rdp-accent-color: #F5C518;
-  --rdp-accent-background-color: #F5C518;
+  --rdp-accent-color: #0F3D2E;
+  --rdp-accent-background-color: #0F3D2E;
 }
 [data-slot="calendar"] [data-selected-single="true"],
 [data-slot="calendar"] [data-range-start="true"],
 [data-slot="calendar"] [data-range-end="true"] {
-  background-color: #F5C518 !important;
-  color: #0D0F12 !important;
-  font-weight: 700;
+  background-color: #0F3D2E !important;
+  color: #FFFFFF !important;
+  font-weight: 600;
+  border-radius: 999px;
 }
 [data-slot="calendar"] [data-range-middle="true"] {
-  background-color: rgba(245, 197, 24, 0.24) !important;
-  color: #111418 !important;
+  background-color: #ECFDF5 !important;
+  color: #0F3D2E !important;
 }
 [data-slot="calendar"] button:disabled {
   text-decoration: line-through;
-  opacity: 0.38;
+  opacity: 0.35;
 }
 
 /* Safety rule: content visible by default; respect reduced motion */
@@ -239,7 +265,7 @@ body {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-  .poster-feature-row:hover {
+  .showroom-feature-row:hover {
     transform: none;
   }
 }

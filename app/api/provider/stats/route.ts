@@ -17,7 +17,7 @@ export async function GET() {
       Vehicle.countDocuments({ provider_id: sessionUser.id }),
       bookings
         .find({ provider_id: sessionUser.id, providerDeleted: { $ne: true } })
-        .select("Delivery_status totalprice endDate returnDueAt returnedAt overdueFlaggedAt remainingBalanceStatus")
+        .select("Delivery_status totalprice endDate returnDueAt returnedAt overdueAt overdueFlaggedAt remainingBalanceStatus")
         .lean(),
     ]);
 
@@ -44,7 +44,7 @@ export async function GET() {
         s === BOOKING_STATUSES.DELIVERED ||
         s === BOOKING_STATUSES.ACTIVE ||
         s === BOOKING_STATUSES.RETURNED ||
-        s === BOOKING_STATUSES.FLAGGED_ISSUE
+        s === BOOKING_STATUSES.DAMAGED
       ) {
         activeBookings += 1;
       } else if (s === BOOKING_STATUSES.COMPLETED || s === BOOKING_STATUSES.RECEIVED) {
