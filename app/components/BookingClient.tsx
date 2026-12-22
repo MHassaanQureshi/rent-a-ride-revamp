@@ -12,6 +12,7 @@ import {
   rangesOverlap,
 } from "@/lib/constants";
 import { useToast } from "./ToastProvider";
+import { useCurrency } from "./CurrencyProvider";
 
 interface BookedRange {
   startDate: string;
@@ -54,6 +55,7 @@ export default function BookingClient({
 }) {
   const { data: session, status } = useSession();
   const { success: toastSuccess, error: toastError } = useToast();
+  const { currency, formatPrice } = useCurrency();
 
   const fromDate = parseDateOnly(vehicle.fromavailabilityDate) || new Date();
   const toDate = parseDateOnly(vehicle.toavailabilityDate) || fromDate;
@@ -250,14 +252,15 @@ export default function BookingClient({
             <div className="flex justify-between text-sm">
               <span className="text-[#5B616B]">Total Amount ({confirmation.days} days)</span>
               <span className="font-display text-2xl text-[#111418]">
-                ${confirmation.totalprice.toFixed(2)}
+                {formatPrice(confirmation.totalprice)}
               </span>
             </div>
 
             <div className="ticket-divider pt-4">
               <p className="text-sm text-[#111418] bg-[#F5C518]/20 border border-[#F5C518] rounded-[4px] p-4 leading-relaxed">
                 <strong>Next step:</strong> Please Go to Dashboard to upload the Paid receipt of 50% (
-                <strong>${(confirmation.totalprice / 2).toFixed(2)}</strong>) to confirm Booking once the provider accepts your request.
+                <strong>{formatPrice(confirmation.totalprice / 2)}</strong>
+                {currency !== "USD" ? ` · $${(confirmation.totalprice / 2).toFixed(2)} USD` : ""}) to confirm Booking once the provider accepts your request.
               </p>
             </div>
 
@@ -290,7 +293,7 @@ export default function BookingClient({
           <p className="poster-kicker text-[#F5C518] mb-2">Book This Ride</p>
           <h1 className="poster-h1 text-[#F4F1EA]">{vehicle.name}</h1>
           <p className="mt-2 text-sm sm:text-base text-[#A7ADB6]">
-            Model: {vehicle.model} · Provider: {providername} · ${vehicle.price}/day
+            Model: {vehicle.model} · Provider: {providername} · {formatPrice(vehicle.price, { compact: true })}/day
           </p>
         </div>
       </section>
@@ -483,7 +486,8 @@ export default function BookingClient({
 
                 <div className="bg-[#F5C518]/15 border border-[#F5C518] rounded-[4px] p-4 text-sm text-[#111418]">
                   <strong>Important:</strong> You will need to pay 50% of the total amount (
-                  <strong>${(totalPrice / 2).toFixed(2)}</strong>) before delivery. The remaining
+                  <strong>{formatPrice(totalPrice / 2)}</strong>
+                  {currency !== "USD" ? ` · $${(totalPrice / 2).toFixed(2)} USD` : ""}) before delivery. The remaining
                   balance will be due upon pickup.
                 </div>
               </section>
@@ -552,7 +556,7 @@ export default function BookingClient({
                     </div>
                     <div className="flex justify-between">
                       <span className="text-[#5B616B]">Daily Rate</span>
-                      <span className="font-semibold">${vehicle.price}</span>
+                      <span className="font-semibold">{formatPrice(vehicle.price, { compact: true })}</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-[#5B616B]">Days</span>
@@ -560,11 +564,18 @@ export default function BookingClient({
                     </div>
                   </div>
 
-                  <div className="ticket-divider pt-4 flex items-baseline justify-between">
-                    <span className="poster-kicker text-[#5B616B]">Total</span>
-                    <span className="font-display text-4xl text-[#111418] leading-none">
-                      ${totalPrice.toFixed(2)}
-                    </span>
+                  <div className="ticket-divider pt-4">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="poster-kicker text-[#5B616B]">Total</span>
+                      <span className="font-display text-3xl sm:text-4xl text-[#111418] leading-none">
+                        {formatPrice(totalPrice)}
+                      </span>
+                    </div>
+                    {currency !== "USD" && (
+                      <p className="text-[11px] text-[#5B616B] text-right mt-1">
+                        Base total: ${totalPrice.toFixed(2)} USD
+                      </p>
+                    )}
                   </div>
 
                   <button
@@ -583,7 +594,7 @@ export default function BookingClient({
               <div>
                 <p className="text-[11px] uppercase tracking-widest text-[#A7ADB6]">Total</p>
                 <p className="font-display text-2xl text-[#F5C518] leading-none">
-                  ${totalPrice.toFixed(2)}
+                  {formatPrice(totalPrice)}
                 </p>
               </div>
               <button

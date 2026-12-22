@@ -8,6 +8,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { ArrowLeft, Car, ChevronLeft, ChevronRight, Edit3, Fuel } from "lucide-react";
 import { formatShortDate, parseDateOnly } from "@/lib/constants";
 import { useToast } from "./ToastProvider";
+import { useCurrency } from "./CurrencyProvider";
 
 interface BookedRange {
   startDate: string;
@@ -41,6 +42,7 @@ export default function CarCard({ vehicle, providername, bookedRanges = [] }: Ve
   const { data: session } = useSession();
   const router = useRouter();
   const { error: toastError } = useToast();
+  const { currency, formatPrice } = useCurrency();
 
   const images = vehicle.image && vehicle.image.length > 0 ? vehicle.image : [];
   const isOwner = Boolean(session?.user?.id && session.user.id === vehicle.provider_id);
@@ -223,12 +225,17 @@ export default function CarCard({ vehicle, providername, bookedRanges = [] }: Ve
             <div className="bg-white border border-[#D8D2C4] rounded-[6px] overflow-hidden shadow-sm">
               <div className="bg-[#0D0F12] text-[#F4F1EA] p-6">
                 <p className="poster-kicker text-[#A7ADB6]">Daily Rate</p>
-                <div className="flex items-baseline gap-2 mt-1">
-                  <span className="font-display text-5xl text-[#F5C518] leading-none">
-                    ${vehicle.price}
+                <div className="flex flex-wrap items-baseline gap-2 mt-1">
+                  <span className="font-display text-4xl sm:text-5xl text-[#F5C518] leading-none">
+                    {formatPrice(vehicle.price, { compact: true })}
                   </span>
                   <span className="text-sm text-[#A7ADB6]">/ day</span>
                 </div>
+                {currency !== "USD" && (
+                  <p className="text-[11px] text-[#A7ADB6] mt-1.5">
+                    Approx. display rate · Base price ${vehicle.price} USD/day
+                  </p>
+                )}
               </div>
 
               <div className="p-6 space-y-5">
@@ -298,7 +305,9 @@ export default function CarCard({ vehicle, providername, bookedRanges = [] }: Ve
       <div className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#0D0F12] text-[#F4F1EA] border-t border-[#2C323A] px-4 py-3 flex items-center justify-between gap-4">
         <div>
           <p className="text-[11px] uppercase tracking-widest text-[#A7ADB6]">Daily Rate</p>
-          <p className="font-display text-2xl text-[#F5C518] leading-none">${vehicle.price}</p>
+          <p className="font-display text-2xl text-[#F5C518] leading-none">
+            {formatPrice(vehicle.price, { compact: true })}
+          </p>
         </div>
         {isOwner ? (
           <Link

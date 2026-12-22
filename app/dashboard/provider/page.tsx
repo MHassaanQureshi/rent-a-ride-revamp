@@ -11,6 +11,7 @@ import Bookings from "@/app/components/Bookings";
 import ConfirmModal from "@/app/components/ConfirmModal";
 import CountUpStat from "@/app/components/motion/CountUpStat";
 import { useToast } from "@/app/components/ToastProvider";
+import { useCurrency } from "@/app/components/CurrencyProvider";
 import { formatShortDate } from "@/lib/constants";
 
 interface VehicleType {
@@ -40,6 +41,7 @@ export default function ProviderDashboardPage() {
   const { data: session, status } = useSession();
   const router = useRouter();
   const { success: toastSuccess, error: toastError } = useToast();
+  const { formatPrice } = useCurrency();
 
   const [vehicles, setVehicles] = useState<VehicleType[]>([]);
   const [vehiclesLoading, setVehiclesLoading] = useState(true);
@@ -299,7 +301,9 @@ export default function ProviderDashboardPage() {
                               Model: <span className="font-semibold text-[#111418]">{v.model}</span>
                               {" · "}
                               {v.color} · {v.fuel_type} ·{" "}
-                              <span className="font-bold text-[#111418]">${v.price}/day</span>
+                              <span className="font-bold text-[#111418]">
+                                {formatPrice(v.price, { compact: true })}/day
+                              </span>
                             </p>
                             <p className="text-xs text-[#5B616B] mt-0.5">
                               {formatShortDate(v.fromavailabilityDate)} –{" "}

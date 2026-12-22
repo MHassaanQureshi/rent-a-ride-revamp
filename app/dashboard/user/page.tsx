@@ -12,6 +12,7 @@ import BookingTimeline from "@/app/components/BookingTimeline";
 import ConfirmModal from "@/app/components/ConfirmModal";
 import { ReviewPanel } from "@/app/components/PostReceivedPanels";
 import { useToast } from "@/app/components/ToastProvider";
+import { useCurrency } from "@/app/components/CurrencyProvider";
 import {
   BOOKING_STATUSES,
   formatDateTime,
@@ -70,6 +71,7 @@ export default function UserDashboardPage() {
   const { data: session, status } = useSession();
   const router = useRouter();
   const { success: toastSuccess, error: toastError } = useToast();
+  const { formatPrice } = useCurrency();
 
   const [bookings, setBookings] = useState<BookingType[]>([]);
   const [loading, setLoading] = useState(true);
@@ -345,7 +347,7 @@ export default function UserDashboardPage() {
                         <div className="sm:text-right">
                           <p className="poster-kicker text-[#5B616B]">Total Amount</p>
                           <p className="font-display text-3xl text-[#111418] leading-none mt-0.5">
-                            ${Number(booking.totalprice || 0).toFixed(2)}
+                            {formatPrice(Number(booking.totalprice || 0))}
                           </p>
                         </div>
                       </div>

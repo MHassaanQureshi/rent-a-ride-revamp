@@ -4,6 +4,8 @@ import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bike, Car, Check, Truck, Upload, X } from "lucide-react";
 import { useToast } from "./ToastProvider";
+import { useCurrency } from "./CurrencyProvider";
+import { CURRENCIES, CurrencyCode, convertToUsd, getCurrencyMeta } from "@/lib/currency";
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
 const ALLOWED_TYPES = ["image/png", "image/jpeg", "image/webp"];
@@ -11,6 +13,8 @@ const ALLOWED_TYPES = ["image/png", "image/jpeg", "image/webp"];
 export default function AddVehicle() {
   const router = useRouter();
   const { success: toastSuccess, error: toastError } = useToast();
+  const { currency } = useCurrency();
+  const [inputCurrency, setInputCurrency] = useState<CurrencyCode>(currency);
 
   const [formData, setFormData] = useState({
     name: "",
@@ -103,12 +107,13 @@ export default function AddVehicle() {
     setIsLoading(true);
     try {
       const base64Images = await Promise.all(images.map((f) => toBase64(f)));
+      const priceUsd = Math.round(convertToUsd(Number(formData.price), inputCurrency) * 100) / 100;
       const res = await fetch("/api/vehicles", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...formData,
-          price: Number(formData.price),
+          price: priceUsd,
           image: base64Images,
         }),
       });
@@ -287,19 +292,41 @@ export default function AddVehicle() {
               <label htmlFor="v-price" className="block poster-kicker text-[#5B616B] mb-1.5">
                 Daily Rental Price *
               </label>
-              <input
-                id="v-price"
-                name="price"
-                type="number"
-                min={1}
-                step="any"
-                placeholder="0"
-                value={formData.price}
-                onChange={handleChange}
-                className="w-full min-h-[46px] px-3.5 rounded-[4px] border border-[#D8D2C4] bg-[#F4F1EA]/40"
-                required
-              />
-              <p className="text-xs text-[#5B616B] mt-1.5">Enter the price per day in USD</p>
+              <div className="flex flex-col sm:flex-row gap-2.5">
+                <select
+                  aria-label="Price currency"
+                  value={inputCurrency}
+                  onChange={(e) => setInputCurrency(e.target.value as CurrencyCode)}
+                  className="sm:w-44 min-h-[46px] px-3 rounded-[4px] border border-[#D8D2C4] bg-white text-sm font-bold text-[#111418]"
+                >
+                  {CURRENCIES.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.code} ({c.symbol})
+                    </option>
+                  ))}
+                </select>
+                <input
+                  id="v-price"
+                  name="price"
+                  type="number"
+                  min={1}
+                  step="any"
+                  placeholder={`Daily rate in ${getCurrencyMeta(inputCurrency).code}`}
+                  value={formData.price}
+                  onChange={handleChange}
+                  className="flex-1 min-h-[46px] px-3.5 rounded-[4px] border border-[#D8D2C4] bg-[#F4F1EA]/40"
+                  required
+                />
+              </div>
+              <p className="text-xs text-[#5B616B] mt-1.5">
+                {inputCurrency === "USD"
+                  ? "Enter the price per day in USD"
+                  : `Stored as base USD rate (≈ $${
+                      Number(formData.price) > 0
+                        ? convertToUsd(Number(formData.price), inputCurrency).toFixed(2)
+                        : "0.00"
+                    } USD/day) and shown in each renter's region currency.`}
+              </p>
               {fieldErrors.price && (
                 <p className="text-xs text-[#C2412D] mt-1">{fieldErrors.price}</p>
               )}

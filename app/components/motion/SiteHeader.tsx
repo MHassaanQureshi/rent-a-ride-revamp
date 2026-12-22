@@ -14,6 +14,7 @@ import {
   User as UserIcon,
   X,
 } from "lucide-react";
+import CurrencySelector from "../CurrencySelector";
 
 const EASE: [number, number, number, number] = [0.2, 0.7, 0.2, 1];
 
@@ -139,6 +140,8 @@ export default function SiteHeader() {
             >
               Vehicles
             </Link>
+
+            <CurrencySelector variant="header" />
 
             <span aria-hidden="true" className="w-[1px] h-5 bg-[#2C323A]" />
 
@@ -318,6 +321,8 @@ export default function SiteHeader() {
                 </p>
               </div>
             )}
+
+            <CurrencySelector variant="mobile" className="mt-2" />
 
             <nav className="flex-1 py-6 flex flex-col divide-y divide-[#2C323A]">
               {mobileLinks.map((item, idx) => (

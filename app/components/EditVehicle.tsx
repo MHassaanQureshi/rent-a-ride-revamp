@@ -6,6 +6,7 @@ import Link from "next/link";
 import { ArrowLeft, Bike, Car, Check, Truck } from "lucide-react";
 import { toDateInputValue } from "@/lib/constants";
 import { useToast } from "./ToastProvider";
+import { CURRENCIES, CurrencyCode, convertToUsd } from "@/lib/currency";
 
 interface VehicleType {
   vehicle: {
@@ -28,6 +29,7 @@ interface VehicleType {
 export default function EditVehicle({ vehicle }: VehicleType) {
   const router = useRouter();
   const { success: toastSuccess, error: toastError } = useToast();
+  const [inputCurrency, setInputCurrency] = useState<CurrencyCode>("USD");
 
   const [formData, setFormData] = useState({
     name: vehicle.name || "",
@@ -70,12 +72,13 @@ export default function EditVehicle({ vehicle }: VehicleType) {
 
     setSaving(true);
     try {
+      const priceUsd = Math.round(convertToUsd(Number(formData.price), inputCurrency) * 100) / 100;
       const res = await fetch(`/api/vehicles/${vehicle._id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...formData,
-          price: Number(formData.price),
+          price: priceUsd,
         }),
       });
       const data = await res.json().catch(() => null);
@@ -245,17 +248,40 @@ export default function EditVehicle({ vehicle }: VehicleType) {
               <label htmlFor="ev-price" className="block poster-kicker text-[#5B616B] mb-1.5">
                 Daily Rental Price
               </label>
-              <input
-                id="ev-price"
-                type="number"
-                min={1}
-                step="any"
-                name="price"
-                value={formData.price}
-                onChange={handleChange}
-                className="w-full min-h-[46px] px-3.5 rounded-[4px] border border-[#D8D2C4] bg-[#F4F1EA]/40"
-                required
-              />
+              <div className="flex flex-col sm:flex-row gap-2.5">
+                <select
+                  aria-label="Price currency"
+                  value={inputCurrency}
+                  onChange={(e) => setInputCurrency(e.target.value as CurrencyCode)}
+                  className="sm:w-44 min-h-[46px] px-3 rounded-[4px] border border-[#D8D2C4] bg-white text-sm font-bold text-[#111418]"
+                >
+                  {CURRENCIES.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.code} ({c.symbol})
+                    </option>
+                  ))}
+                </select>
+                <input
+                  id="ev-price"
+                  type="number"
+                  min={1}
+                  step="any"
+                  name="price"
+                  value={formData.price}
+                  onChange={handleChange}
+                  className="flex-1 min-h-[46px] px-3.5 rounded-[4px] border border-[#D8D2C4] bg-[#F4F1EA]/40"
+                  required
+                />
+              </div>
+              {inputCurrency !== "USD" && (
+                <p className="text-xs text-[#5B616B] mt-1.5">
+                  Converted to base USD on save: ≈ $
+                  {Number(formData.price) > 0
+                    ? convertToUsd(Number(formData.price), inputCurrency).toFixed(2)
+                    : "0.00"}{" "}
+                  USD/day
+                </p>
+              )}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">

@@ -6,6 +6,7 @@ import StatusBadge from "./StatusBadge";
 import ConfirmModal from "./ConfirmModal";
 import { ClearancePanel, FlagIssuePanel, LateNotePanel } from "./PostReceivedPanels";
 import { useToast } from "./ToastProvider";
+import { useCurrency } from "./CurrencyProvider";
 import {
   BOOKING_STATUSES,
   formatDateTime,
@@ -53,6 +54,7 @@ export default function BookingReceived({
   onStatsChange?: () => void;
 }) {
   const { success: toastSuccess, error: toastError } = useToast();
+  const { formatPrice } = useCurrency();
   const [bookingsList, setBookingsList] = useState<BookingType[]>([]);
   const [statusFilter, setStatusFilter] = useState("all");
   const [loading, setLoading] = useState(true);
@@ -431,7 +433,7 @@ export default function BookingReceived({
                       </td>
                       <td className="p-3.5 whitespace-nowrap">
                         <p className="font-bold text-[#111418]">
-                          ${Number(booking.totalprice || 0).toFixed(2)}
+                          {formatPrice(Number(booking.totalprice || 0))}
                         </p>
                         {(norm === BOOKING_STATUSES.ACTIVE ||
                           norm === BOOKING_STATUSES.OVERDUE ||
@@ -491,7 +493,7 @@ export default function BookingReceived({
                       </p>
                     </div>
                     <span className="font-display text-2xl text-[#111418]">
-                      ${Number(booking.totalprice || 0).toFixed(2)}
+                      {formatPrice(Number(booking.totalprice || 0))}
                     </span>
                   </div>
 

@@ -18,6 +18,8 @@ import {
 } from "lucide-react";
 import ScrollReveal from "./motion/ScrollReveal";
 import { useToast } from "./ToastProvider";
+import { useCurrency } from "./CurrencyProvider";
+import CurrencySelector from "./CurrencySelector";
 
 interface VehicleItem {
   _id: string;
@@ -43,6 +45,7 @@ export default function ListingClient() {
   const searchParams = useSearchParams();
   const prefersReduced = useReducedMotion();
   const { error: toastError } = useToast();
+  const { currency, meta, toUsd } = useCurrency();
 
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -93,13 +96,19 @@ export default function ListingClient() {
       if (state.fueltype && state.fueltype !== "all") params.set("fueltype", state.fueltype);
       if (state.q) params.set("q", state.q);
       if (state.sort && state.sort !== "newest") params.set("sort", state.sort);
-      if (state.minprice) params.set("minprice", state.minprice);
-      if (state.maxprice) params.set("maxprice", state.maxprice);
+      if (state.minprice) {
+        const minUsd = toUsd(Number(state.minprice));
+        if (Number.isFinite(minUsd) && minUsd >= 0) params.set("minprice", String(Math.floor(minUsd)));
+      }
+      if (state.maxprice) {
+        const maxUsd = toUsd(Number(state.maxprice));
+        if (Number.isFinite(maxUsd) && maxUsd >= 0) params.set("maxprice", String(Math.ceil(maxUsd)));
+      }
       if (state.from) params.set("from", state.from);
       if (state.to) params.set("to", state.to);
       return params;
     },
-    [selectedVehicleType, selectedFuelType, searchQuery, sortBy, minPrice, maxPrice, fromDate, toDate]
+    [selectedVehicleType, selectedFuelType, searchQuery, sortBy, minPrice, maxPrice, fromDate, toDate, toUsd]
   );
 
   const fetchVehicles = useCallback(
@@ -335,18 +344,18 @@ export default function ListingClient() {
                 min={0}
                 value={minPrice}
                 onChange={(e) => setMinPrice(e.target.value)}
-                placeholder="Min price ($)"
-                aria-label="Minimum daily price"
-                className="w-32 min-h-[34px] px-2.5 rounded-[4px] border border-[#D8D2C4] bg-white text-xs text-[#111418]"
+                placeholder={`Min price (${meta.symbol})`}
+                aria-label={`Minimum daily price in ${currency}`}
+                className="w-36 min-h-[34px] px-2.5 rounded-[4px] border border-[#D8D2C4] bg-white text-xs text-[#111418]"
               />
               <input
                 type="number"
                 min={0}
                 value={maxPrice}
                 onChange={(e) => setMaxPrice(e.target.value)}
-                placeholder="Max price ($)"
-                aria-label="Maximum daily price"
-                className="w-32 min-h-[34px] px-2.5 rounded-[4px] border border-[#D8D2C4] bg-white text-xs text-[#111418]"
+                placeholder={`Max price (${meta.symbol})`}
+                aria-label={`Maximum daily price in ${currency}`}
+                className="w-36 min-h-[34px] px-2.5 rounded-[4px] border border-[#D8D2C4] bg-white text-xs text-[#111418]"
               />
               <span className="text-[#5B616B] ml-2">Dates:</span>
               <input
@@ -364,6 +373,7 @@ export default function ListingClient() {
                 aria-label="Available until date"
                 className="min-h-[34px] px-2.5 rounded-[4px] border border-[#D8D2C4] bg-white text-xs text-[#111418]"
               />
+              <CurrencySelector variant="light" className="ml-auto" />
             </div>
           </div>
         </div>
@@ -530,7 +540,7 @@ export default function ListingClient() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <p className="poster-kicker text-[#5B616B] mb-1.5">Min Price ($)</p>
+                  <p className="poster-kicker text-[#5B616B] mb-1.5">Min Price ({meta.symbol})</p>
                   <input
                     type="number"
                     min={0}
@@ -540,7 +550,7 @@ export default function ListingClient() {
                   />
                 </div>
                 <div>
-                  <p className="poster-kicker text-[#5B616B] mb-1.5">Max Price ($)</p>
+                  <p className="poster-kicker text-[#5B616B] mb-1.5">Max Price ({meta.symbol})</p>
                   <input
                     type="number"
                     min={0}
@@ -549,6 +559,11 @@ export default function ListingClient() {
                     className="w-full min-h-[44px] px-3 rounded-[4px] border border-[#D8D2C4] bg-white text-sm"
                   />
                 </div>
+              </div>
+
+              <div className="flex items-center justify-between pt-1">
+                <p className="poster-kicker text-[#5B616B]">Region / Currency</p>
+                <CurrencySelector variant="light" />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -598,6 +613,7 @@ export default function ListingClient() {
 
 function VehicleEditorialCard({ vehicle, wide }: { vehicle: VehicleItem; wide: boolean }) {
   const [imgErr, setImgErr] = useState(false);
+  const { currency, formatPrice } = useCurrency();
   const firstImg = vehicle.image && vehicle.image.length > 0 ? vehicle.image[0] : "";
   const isPaused = vehicle.availability === "No";
 
@@ -647,9 +663,11 @@ function VehicleEditorialCard({ vehicle, wide }: { vehicle: VehicleItem; wide: b
             </div>
             <div className="text-right shrink-0">
               <div className="font-display text-2xl sm:text-3xl text-[#111418] leading-none">
-                ${vehicle.price}
+                {formatPrice(vehicle.price, { compact: true })}
               </div>
-              <div className="text-xs text-[#5B616B] mt-0.5">/day</div>
+              <div className="text-xs text-[#5B616B] mt-0.5">
+                /day{currency !== "USD" ? ` · $${vehicle.price}` : ""}
+              </div>
             </div>
           </div>
           {/* Yellow hover dash */}

@@ -1,6 +1,7 @@
 import React from "react";
 import Link from "next/link";
 import ScrollReveal from "./motion/ScrollReveal";
+import CurrencySelector from "./CurrencySelector";
 
 export default function Footer() {
   const year = new Date().getFullYear();
@@ -84,9 +85,12 @@ export default function Footer() {
         </div>
 
         {/* Bottom Line */}
-        <div className="ticket-divider-dark pt-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-sm text-[#A7ADB6]">
-          <p>© Rent A Ride {year}</p>
-          <p className="poster-kicker text-[#A7ADB6]">Cars · Bikes · Pickups</p>
+        <div className="ticket-divider-dark pt-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 text-sm text-[#A7ADB6]">
+          <div className="flex flex-wrap items-center gap-4">
+            <p>© Rent A Ride {year}</p>
+            <p className="poster-kicker text-[#A7ADB6]">Cars · Bikes · Pickups</p>
+          </div>
+          <CurrencySelector variant="footer" />
         </div>
       </div>
     </footer>

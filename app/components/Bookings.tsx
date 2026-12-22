@@ -9,6 +9,7 @@ import BookingTimeline from "./BookingTimeline";
 import ConfirmModal from "./ConfirmModal";
 import { ReviewPanel } from "./PostReceivedPanels";
 import { useToast } from "./ToastProvider";
+import { useCurrency } from "./CurrencyProvider";
 import {
   BOOKING_STATUSES,
   formatDateTime,
@@ -54,6 +55,7 @@ interface BookingItem {
 
 export default function Bookings() {
   const { success: toastSuccess, error: toastError } = useToast();
+  const { formatPrice } = useCurrency();
   const [bookingsList, setBookingsList] = useState<BookingItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -248,7 +250,7 @@ export default function Bookings() {
                   <div className="sm:text-right">
                     <p className="poster-kicker text-[#5B616B]">Total Amount</p>
                     <p className="font-display text-3xl text-[#111418] leading-none mt-0.5">
-                      ${Number(booking.totalprice || 0).toFixed(2)}
+                      {formatPrice(Number(booking.totalprice || 0))}
                     </p>
                   </div>
                 </div>
