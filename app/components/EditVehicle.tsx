@@ -1,0 +1,313 @@
+"use client";
+
+import React, { useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { ArrowLeft, Bike, Car, Check, Truck } from "lucide-react";
+import { toDateInputValue } from "@/lib/constants";
+import { useToast } from "./ToastProvider";
+
+interface VehicleType {
+  vehicle: {
+    _id: string;
+    name: string;
+    model: string;
+    fuel_type: string;
+    color: string;
+    description: string;
+    price: number;
+    image: string[];
+    Vehicletype: string;
+    fromavailabilityDate: string;
+    toavailabilityDate: string;
+    availability: string;
+    provider_id: string;
+  };
+}
+
+export default function EditVehicle({ vehicle }: VehicleType) {
+  const router = useRouter();
+  const { success: toastSuccess, error: toastError } = useToast();
+
+  const [formData, setFormData] = useState({
+    name: vehicle.name || "",
+    model: vehicle.model || "",
+    fuel_type: vehicle.fuel_type || "",
+    color: vehicle.color || "",
+    description: vehicle.description || "",
+    price: String(vehicle.price ?? ""),
+    Vehicletype: vehicle.Vehicletype || "car",
+    availability: vehicle.availability === "No" ? "No" : "Yes",
+    fromavailabilityDate: toDateInputValue(vehicle.fromavailabilityDate),
+    toavailabilityDate: toDateInputValue(vehicle.toavailabilityDate),
+  });
+
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  const handleChange = (
+    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
+  ) => {
+    setFormData({ ...formData, [e.target.name]: e.target.value });
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+
+    if (Number(formData.price) <= 0) {
+      setError("Daily rental price must be greater than 0.");
+      return;
+    }
+    if (
+      formData.fromavailabilityDate &&
+      formData.toavailabilityDate &&
+      new Date(formData.toavailabilityDate) < new Date(formData.fromavailabilityDate)
+    ) {
+      setError("Available Till date must be on or after Available From date.");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const res = await fetch(`/api/vehicles/${vehicle._id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...formData,
+          price: Number(formData.price),
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok) {
+        toastSuccess("Vehicle updated successfully!");
+        router.push("/dashboard/provider#vehicle");
+        router.refresh();
+      } else {
+        const msg =
+          data?.error?.message || data?.message || "Failed to save changes.";
+        setError(msg);
+        toastError(msg);
+      }
+    } catch {
+      setError("Network error while saving changes.");
+      toastError("Network error while saving changes.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="w-full min-h-screen bg-[#F4F1EA] text-[#111418] pb-20">
+      <section className="bg-[#0D0F12] text-[#F4F1EA] pt-28 pb-12 border-b border-[#2C323A]">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+          <Link
+            href="/dashboard/provider#vehicle"
+            className="poster-kicker text-[#A7ADB6] hover:text-[#F5C518] inline-flex items-center gap-1.5 mb-4 transition-colors"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            Back to Dashboard
+          </Link>
+          <h1 className="poster-h1 text-[#F4F1EA]">Edit Vehicle</h1>
+          <p className="mt-2 text-base text-[#A7ADB6]">{vehicle.name}</p>
+        </div>
+      </section>
+
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-10">
+        <form onSubmit={handleSubmit} className="space-y-6">
+          <section className="bg-white border border-[#D8D2C4] rounded-[6px] p-6 sm:p-8 space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-dashed border-[#D8D2C4]">
+              <div>
+                <p className="poster-kicker text-[#5B616B]">01 / Specifications</p>
+                <h2 className="poster-h3 text-[#111418] mt-1">Vehicle Details</h2>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setFormData((p) => ({
+                    ...p,
+                    availability: p.availability === "Yes" ? "No" : "Yes",
+                  }))
+                }
+                className={`min-h-[40px] px-4 rounded-[4px] text-xs font-bold uppercase tracking-wider border transition-colors ${
+                  formData.availability === "Yes"
+                    ? "bg-[#1F7A4D] text-[#F4F1EA] border-[#1F7A4D]"
+                    : "bg-[#C2412D] text-[#F4F1EA] border-[#C2412D]"
+                }`}
+              >
+                {formData.availability === "Yes" ? "Active (Click to Pause)" : "Paused (Click to Resume)"}
+              </button>
+            </div>
+
+            <div className="grid grid-cols-3 gap-3">
+              {[
+                { key: "car", label: "Car", Icon: Car },
+                { key: "bike", label: "Bike", Icon: Bike },
+                { key: "pickup", label: "Pickup", Icon: Truck },
+              ].map(({ key, label, Icon }) => {
+                const active = formData.Vehicletype === key;
+                return (
+                  <button
+                    type="button"
+                    key={key}
+                    onClick={() => setFormData({ ...formData, Vehicletype: key })}
+                    className={`relative p-4 rounded-[6px] border-2 flex flex-col items-center gap-1 transition-colors ${
+                      active
+                        ? "border-[#F5C518] bg-[#0D0F12] text-[#F4F1EA]"
+                        : "border-[#D8D2C4] bg-[#F4F1EA]/40 text-[#111418]"
+                    }`}
+                  >
+                    {active && <Check className="w-4 h-4 text-[#F5C518] absolute top-2 right-2" />}
+                    <Icon className={`w-5 h-5 ${active ? "text-[#F5C518]" : "text-[#5B616B]"}`} />
+                    <span className="font-bold text-sm">{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+              <div>
+                <label htmlFor="ev-name" className="block poster-kicker text-[#5B616B] mb-1.5">
+                  Vehicle Name
+                </label>
+                <input
+                  id="ev-name"
+                  name="name"
+                  value={formData.name}
+                  onChange={handleChange}
+                  className="w-full min-h-[46px] px-3.5 rounded-[4px] border border-[#D8D2C4] bg-[#F4F1EA]/40"
+                  required
+                />
+              </div>
+
+              <div>
+                <label htmlFor="ev-model" className="block poster-kicker text-[#5B616B] mb-1.5">
+                  Model
+                </label>
+                <input
+                  id="ev-model"
+                  name="model"
+                  value={formData.model}
+                  onChange={handleChange}
+                  className="w-full min-h-[46px] px-3.5 rounded-[4px] border border-[#D8D2C4] bg-[#F4F1EA]/40"
+                  required
+                />
+              </div>
+
+              <div>
+                <label htmlFor="ev-fuel" className="block poster-kicker text-[#5B616B] mb-1.5">
+                  Fuel Type
+                </label>
+                <input
+                  id="ev-fuel"
+                  name="fuel_type"
+                  value={formData.fuel_type}
+                  onChange={handleChange}
+                  className="w-full min-h-[46px] px-3.5 rounded-[4px] border border-[#D8D2C4] bg-[#F4F1EA]/40"
+                  required
+                />
+              </div>
+
+              <div>
+                <label htmlFor="ev-color" className="block poster-kicker text-[#5B616B] mb-1.5">
+                  Color
+                </label>
+                <input
+                  id="ev-color"
+                  name="color"
+                  value={formData.color}
+                  onChange={handleChange}
+                  className="w-full min-h-[46px] px-3.5 rounded-[4px] border border-[#D8D2C4] bg-[#F4F1EA]/40"
+                  required
+                />
+              </div>
+            </div>
+          </section>
+
+          <section className="bg-white border border-[#D8D2C4] rounded-[6px] p-6 sm:p-8">
+            <label htmlFor="ev-desc" className="block poster-kicker text-[#5B616B] mb-2">
+              02 / Description
+            </label>
+            <textarea
+              id="ev-desc"
+              name="description"
+              rows={4}
+              value={formData.description}
+              onChange={handleChange}
+              className="w-full p-3.5 rounded-[4px] border border-[#D8D2C4] bg-[#F4F1EA]/40 resize-y"
+              required
+            />
+          </section>
+
+          <section className="bg-white border border-[#D8D2C4] rounded-[6px] p-6 sm:p-8 space-y-5">
+            <p className="poster-kicker text-[#5B616B]">03 / Price & Availability</p>
+            <div>
+              <label htmlFor="ev-price" className="block poster-kicker text-[#5B616B] mb-1.5">
+                Daily Rental Price
+              </label>
+              <input
+                id="ev-price"
+                type="number"
+                min={1}
+                step="any"
+                name="price"
+                value={formData.price}
+                onChange={handleChange}
+                className="w-full min-h-[46px] px-3.5 rounded-[4px] border border-[#D8D2C4] bg-[#F4F1EA]/40"
+                required
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+              <div>
+                <label htmlFor="ev-from" className="block poster-kicker text-[#5B616B] mb-1.5">
+                  Available From
+                </label>
+                <input
+                  id="ev-from"
+                  type="date"
+                  name="fromavailabilityDate"
+                  value={formData.fromavailabilityDate}
+                  onChange={handleChange}
+                  className="w-full min-h-[46px] px-3.5 rounded-[4px] border border-[#D8D2C4] bg-[#F4F1EA]/40"
+                  required
+                />
+              </div>
+              <div>
+                <label htmlFor="ev-to" className="block poster-kicker text-[#5B616B] mb-1.5">
+                  Available Till
+                </label>
+                <input
+                  id="ev-to"
+                  type="date"
+                  name="toavailabilityDate"
+                  value={formData.toavailabilityDate}
+                  onChange={handleChange}
+                  className="w-full min-h-[46px] px-3.5 rounded-[4px] border border-[#D8D2C4] bg-[#F4F1EA]/40"
+                  required
+                />
+              </div>
+            </div>
+          </section>
+
+          {error && (
+            <div
+              role="alert"
+              className="border-l-4 border-[#C2412D] bg-[#C2412D]/10 px-4 py-3 rounded-[4px] text-sm text-[#9A3120]"
+            >
+              {error}
+            </div>
+          )}
+
+          <button
+            type="submit"
+            disabled={saving}
+            className="w-full sm:w-auto min-h-[50px] px-10 bg-[#F5C518] hover:bg-[#FFD84A] text-[#0D0F12] rounded-[6px] font-bold text-base transition-colors disabled:opacity-50"
+          >
+            {saving ? "Saving..." : "Save changes"}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}

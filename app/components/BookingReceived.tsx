@@ -1,0 +1,603 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import StatusBadge from "./StatusBadge";
+import ConfirmModal from "./ConfirmModal";
+import { ClearancePanel, FlagIssuePanel, LateNotePanel } from "./PostReceivedPanels";
+import { useToast } from "./ToastProvider";
+import {
+  BOOKING_STATUSES,
+  formatDateTime,
+  formatShortDate,
+  isCancelledStatus,
+  isDeletableBookingStatus,
+  normalizeBookingStatus,
+} from "@/lib/constants";
+
+interface BookingType {
+  _id: string;
+  bookingNumber?: string;
+  name: string;
+  email: string;
+  phone: string;
+  address: string;
+  Vehicle_id: string;
+  startDate: string;
+  endDate: string;
+  totalprice: number;
+  paymentmethod: string;
+  Delivery_status: string;
+  vehicle_name: string;
+  hasDocuments?: boolean;
+  receivedAt?: string;
+  returnDueAt?: string;
+  returnedAt?: string;
+  completedAt?: string;
+  remainingBalanceStatus?: "due" | "paid";
+  overdueFlaggedAt?: string;
+  overdueDays?: number;
+  lateReturnNote?: string;
+  escalated?: boolean;
+  conditionNote?: string;
+  issueFlag?: {
+    active?: boolean;
+    reason?: string;
+    resolutionNote?: string;
+  };
+}
+
+export default function BookingReceived({
+  onStatsChange,
+}: {
+  onStatsChange?: () => void;
+}) {
+  const { success: toastSuccess, error: toastError } = useToast();
+  const [bookingsList, setBookingsList] = useState<BookingType[]>([]);
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const [deleteTarget, setDeleteTarget] = useState<BookingType | null>(null);
+  const [clearanceTarget, setClearanceTarget] = useState<{
+    booking: BookingType;
+    mode: "complete" | "resolve";
+  } | null>(null);
+  const [flagTarget, setFlagTarget] = useState<BookingType | null>(null);
+  const [lateNoteTarget, setLateNoteTarget] = useState<BookingType | null>(null);
+
+  const fetchReceived = useCallback(async () => {
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      const qs =
+        statusFilter !== "all"
+          ? `?status=${encodeURIComponent(statusFilter)}`
+          : "";
+      const res = await fetch(`/api/bookings/byid${qs}`);
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        setErrorMsg(data?.error?.message || "Failed to load received bookings.");
+        setBookingsList([]);
+        return;
+      }
+      setBookingsList(Array.isArray(data) ? data : []);
+    } catch {
+      setErrorMsg("Unable to load received bookings.");
+      setBookingsList([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [statusFilter]);
+
+  useEffect(() => {
+    fetchReceived();
+  }, [fetchReceived]);
+
+  const callAction = async (
+    id: string,
+    endpoint: string,
+    body?: Record<string, unknown>,
+    fallbackMsg = "Booking updated."
+  ) => {
+    setBusyId(id);
+    try {
+      const res = await fetch(`/api/bookings/${id}/${endpoint}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok) {
+        toastSuccess(data?.message || fallbackMsg);
+        fetchReceived();
+        onStatsChange?.();
+        return true;
+      } else {
+        toastError(data?.error?.message || "Booking not updated.");
+        return false;
+      }
+    } catch {
+      toastError("Failed to update booking.");
+      return false;
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    setBusyId(deleteTarget._id);
+    try {
+      const res = await fetch(`/api/bookings/${deleteTarget._id}?as=provider`, {
+        method: "DELETE",
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok) {
+        toastSuccess("Booking deleted.");
+        setBookingsList((prev) => prev.filter((b) => b._id !== deleteTarget._id));
+        onStatsChange?.();
+      } else {
+        toastError(data?.error?.message || "Booking not deleted.");
+      }
+    } catch {
+      toastError("Failed to delete booking.");
+    } finally {
+      setBusyId(null);
+      setDeleteTarget(null);
+    }
+  };
+
+  const renderActions = (booking: BookingType, mobile = false) => {
+    const norm = normalizeBookingStatus(booking.Delivery_status);
+    const canAccept = norm === BOOKING_STATUSES.WAITING_CONFIRMATION;
+    const canReject =
+      norm === BOOKING_STATUSES.WAITING_CONFIRMATION ||
+      norm === BOOKING_STATUSES.WAITING_PAYMENT;
+    const canConfirm = norm === BOOKING_STATUSES.WAITING_PAYMENT;
+    const canViewSlip =
+      norm !== BOOKING_STATUSES.DECLINED &&
+      !isCancelledStatus(norm) &&
+      norm !== BOOKING_STATUSES.WAITING_CONFIRMATION;
+    const canMarkReturned =
+      norm === BOOKING_STATUSES.ACTIVE || norm === BOOKING_STATUSES.OVERDUE;
+    const canToggleBalance =
+      norm === BOOKING_STATUSES.ACTIVE ||
+      norm === BOOKING_STATUSES.OVERDUE ||
+      norm === BOOKING_STATUSES.RETURNED;
+    const isOverdue = norm === BOOKING_STATUSES.OVERDUE;
+    const isReturned = norm === BOOKING_STATUSES.RETURNED;
+    const isFlagged = norm === BOOKING_STATUSES.FLAGGED_ISSUE;
+    const canDelete = isDeletableBookingStatus(norm);
+
+    const btnSize = mobile ? "min-h-[42px] px-3 py-2 w-full" : "px-2.5 py-1.5";
+    const disabled = busyId === booking._id;
+
+    return (
+      <div className={mobile ? "grid grid-cols-1 sm:grid-cols-2 gap-2" : "flex flex-wrap gap-1.5"}>
+        {canAccept && (
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() =>
+              callAction(booking._id, "status", {
+                status: BOOKING_STATUSES.WAITING_PAYMENT,
+              })
+            }
+            className={`${btnSize} bg-[#1F7A4D] hover:bg-[#175C3A] text-[#F4F1EA] rounded-[4px] text-xs font-bold disabled:opacity-50`}
+          >
+            Accept
+          </button>
+        )}
+        {canReject && (
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() =>
+              callAction(booking._id, "status", { status: BOOKING_STATUSES.DECLINED })
+            }
+            className={`${btnSize} border border-[#C2412D] text-[#C2412D] hover:bg-[#C2412D] hover:text-white rounded-[4px] text-xs font-bold disabled:opacity-50`}
+          >
+            Reject
+          </button>
+        )}
+        {canViewSlip && (
+          <Link
+            href={`/dashboard/slipshow/${booking._id}`}
+            className={`${btnSize} border border-[#111418] text-[#111418] hover:bg-[#E9E4D8] rounded-[4px] text-xs font-bold text-center inline-flex items-center justify-center`}
+          >
+            view slip
+          </Link>
+        )}
+        {canConfirm && (
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() =>
+              callAction(booking._id, "status", {
+                status: BOOKING_STATUSES.ACCEPTED_WAITING_DELIVERY,
+              })
+            }
+            className={`${btnSize} bg-[#F5C518] hover:bg-[#FFD84A] text-[#0D0F12] rounded-[4px] text-xs font-bold disabled:opacity-50`}
+          >
+            Confirm Booking
+          </button>
+        )}
+        {canMarkReturned && (
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() =>
+              callAction(
+                booking._id,
+                "returned",
+                undefined,
+                "Vehicle marked as returned."
+              )
+            }
+            className={`${btnSize} bg-[#F5C518] hover:bg-[#FFD84A] text-[#0D0F12] rounded-[4px] text-xs font-bold disabled:opacity-50`}
+          >
+            Vehicle Returned
+          </button>
+        )}
+        {isOverdue && (
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => setLateNoteTarget(booking)}
+            className={`${btnSize} border border-[#C2412D] text-[#9A3120] hover:bg-[#C2412D]/10 rounded-[4px] text-xs font-bold disabled:opacity-50`}
+          >
+            Late Note / Escalate
+          </button>
+        )}
+        {isReturned && (
+          <>
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={() => setClearanceTarget({ booking, mode: "complete" })}
+              className={`${btnSize} bg-[#1F7A4D] hover:bg-[#175C3A] text-[#F4F1EA] rounded-[4px] text-xs font-bold disabled:opacity-50`}
+            >
+              Clear &amp; Complete Booking
+            </button>
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={() => setFlagTarget(booking)}
+              className={`${btnSize} bg-[#D98A1F] hover:bg-[#BC7415] text-[#0D0F12] rounded-[4px] text-xs font-bold disabled:opacity-50`}
+            >
+              Flag Issue
+            </button>
+          </>
+        )}
+        {isFlagged && (
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => setClearanceTarget({ booking, mode: "resolve" })}
+            className={`${btnSize} bg-[#1F7A4D] hover:bg-[#175C3A] text-[#F4F1EA] rounded-[4px] text-xs font-bold disabled:opacity-50`}
+          >
+            Resolve &amp; Complete
+          </button>
+        )}
+        {canToggleBalance && (
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() =>
+              callAction(booking._id, "balance", {
+                remainingBalanceStatus:
+                  booking.remainingBalanceStatus === "paid" ? "due" : "paid",
+              })
+            }
+            className={`${btnSize} border border-[#2A2F36]/30 text-[#111418] hover:bg-[#E9E4D8] rounded-[4px] text-[11px] font-semibold disabled:opacity-50`}
+          >
+            {booking.remainingBalanceStatus === "paid" ? "50% Paid ✓" : "Mark 50% Paid"}
+          </button>
+        )}
+        {canDelete && (
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => setDeleteTarget(booking)}
+            className={`${btnSize} bg-[#C2412D] hover:bg-[#A63523] text-[#F4F1EA] rounded-[4px] text-xs font-bold disabled:opacity-50`}
+          >
+            Delete
+          </button>
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <section id="receive" className="scroll-mt-24">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-5">
+        <div>
+          <p className="poster-kicker text-[#5B616B]">Incoming Requests</p>
+          <h2 className="poster-h2 text-[#111418] mt-1">
+            Bookings You Have Received
+          </h2>
+        </div>
+
+        <select
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          aria-label="Filter received bookings by status"
+          className="min-h-[40px] px-3 rounded-[4px] border border-[#D8D2C4] bg-white text-sm font-medium text-[#111418]"
+        >
+          <option value="all">All Statuses</option>
+          <option value={BOOKING_STATUSES.WAITING_CONFIRMATION}>Waiting for Confirmation</option>
+          <option value={BOOKING_STATUSES.WAITING_PAYMENT}>Waiting for Initial Payment</option>
+          <option value={BOOKING_STATUSES.ACCEPTED_WAITING_DELIVERY}>
+            Accepted · Waiting for Delivery
+          </option>
+          <option value={BOOKING_STATUSES.ACTIVE}>Active / In Use</option>
+          <option value={BOOKING_STATUSES.OVERDUE}>Overdue / Flagged</option>
+          <option value={BOOKING_STATUSES.RETURNED}>
+            Returned — Waiting for Owner Clearance
+          </option>
+          <option value={BOOKING_STATUSES.FLAGGED_ISSUE}>Flagged with Issue</option>
+          <option value={BOOKING_STATUSES.COMPLETED}>Completed</option>
+          <option value={BOOKING_STATUSES.DECLINED}>Declined</option>
+          <option value={BOOKING_STATUSES.CANCELLED}>Cancelled</option>
+        </select>
+      </div>
+
+      {loading ? (
+        <div className="h-44 bg-white border border-[#D8D2C4] rounded-[6px] animate-pulse" />
+      ) : errorMsg ? (
+        <div className="bg-white border border-[#C2412D]/40 rounded-[6px] p-6 text-sm text-[#9A3120]">
+          {errorMsg}
+        </div>
+      ) : bookingsList.length === 0 ? (
+        <div className="bg-white border border-dashed border-[#D8D2C4] rounded-[6px] p-10 text-center">
+          <p className="text-base text-[#5B616B]">No booking requests found.</p>
+        </div>
+      ) : (
+        <>
+          {/* Desktop Table */}
+          <div className="hidden lg:block bg-white border border-[#D8D2C4] rounded-[6px] overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="bg-[#0D0F12] text-[#F4F1EA] text-[11px] uppercase tracking-widest">
+                  <th className="p-3.5 font-semibold">Renter</th>
+                  <th className="p-3.5 font-semibold">Contact</th>
+                  <th className="p-3.5 font-semibold">Vehicle &amp; Timeline</th>
+                  <th className="p-3.5 font-semibold">Total</th>
+                  <th className="p-3.5 font-semibold">Status</th>
+                  <th className="p-3.5 font-semibold">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#D8D2C4] text-sm">
+                {bookingsList.map((booking) => {
+                  const norm = normalizeBookingStatus(booking.Delivery_status);
+                  const isOverdue = norm === BOOKING_STATUSES.OVERDUE;
+                  const isFlagged = norm === BOOKING_STATUSES.FLAGGED_ISSUE;
+                  return (
+                    <tr
+                      key={booking._id}
+                      className={`align-top hover:bg-[#F4F1EA]/50 transition-colors ${
+                        isOverdue
+                          ? "bg-[#C2412D]/[0.04]"
+                          : isFlagged
+                          ? "bg-[#D98A1F]/[0.05]"
+                          : ""
+                      }`}
+                    >
+                      <td className="p-3.5">
+                        <p className="font-bold text-[#111418]">{booking.name}</p>
+                        <p className="text-xs text-[#5B616B]">{booking.email}</p>
+                        <p className="text-xs text-[#5B616B] mt-0.5">{booking.address}</p>
+                      </td>
+                      <td className="p-3.5 whitespace-nowrap font-medium text-[#111418]">
+                        {booking.phone}
+                      </td>
+                      <td className="p-3.5 space-y-1">
+                        <p className="font-bold text-[#111418]">{booking.vehicle_name}</p>
+                        <p className="text-xs text-[#5B616B]">
+                          {formatShortDate(booking.startDate)} – {formatShortDate(booking.endDate)}
+                        </p>
+                        {booking.receivedAt && (
+                          <p className="text-[11px] text-[#5B616B]">
+                            Picked up: {formatDateTime(booking.receivedAt)}
+                          </p>
+                        )}
+                        {booking.returnedAt && (
+                          <p className="text-[11px] text-[#111418] font-medium">
+                            Returned: {formatDateTime(booking.returnedAt)}
+                          </p>
+                        )}
+                        {booking.completedAt && (
+                          <p className="text-[11px] text-[#1F7A4D] font-medium">
+                            Completed: {formatDateTime(booking.completedAt)}
+                          </p>
+                        )}
+                        {booking.conditionNote && (
+                          <p className="text-[11px] text-[#5B616B] italic">
+                            Note: {booking.conditionNote}
+                          </p>
+                        )}
+                        {booking.lateReturnNote && (
+                          <p className="text-[11px] text-[#9A3120] font-medium">
+                            Late note: {booking.lateReturnNote}
+                          </p>
+                        )}
+                        {booking.issueFlag?.reason && isFlagged && (
+                          <p className="text-[11px] text-[#7A4B00] font-medium">
+                            Issue: {booking.issueFlag.reason}
+                          </p>
+                        )}
+                      </td>
+                      <td className="p-3.5 whitespace-nowrap">
+                        <p className="font-bold text-[#111418]">
+                          ${Number(booking.totalprice || 0).toFixed(2)}
+                        </p>
+                        {(norm === BOOKING_STATUSES.ACTIVE ||
+                          norm === BOOKING_STATUSES.OVERDUE ||
+                          norm === BOOKING_STATUSES.RETURNED ||
+                          norm === BOOKING_STATUSES.FLAGGED_ISSUE) && (
+                          <p
+                            className={`text-[10px] font-bold uppercase mt-1 ${
+                              booking.remainingBalanceStatus === "paid"
+                                ? "text-[#1F7A4D]"
+                                : "text-[#9A3120]"
+                            }`}
+                          >
+                            50% {booking.remainingBalanceStatus === "paid" ? "paid" : "due"}
+                          </p>
+                        )}
+                      </td>
+                      <td className="p-3.5">
+                        <StatusBadge
+                          status={norm}
+                          overdueDays={booking.overdueDays}
+                          escalated={booking.escalated}
+                        />
+                      </td>
+                      <td className="p-3.5 min-w-[200px]">{renderActions(booking, false)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Mobile Ticket Cards */}
+          <div className="lg:hidden space-y-4">
+            {bookingsList.map((booking) => {
+              const norm = normalizeBookingStatus(booking.Delivery_status);
+              const isOverdue = norm === BOOKING_STATUSES.OVERDUE;
+              const isFlagged = norm === BOOKING_STATUSES.FLAGGED_ISSUE;
+
+              return (
+                <div
+                  key={booking._id}
+                  className={`bg-white border border-[#D8D2C4] rounded-[6px] p-5 space-y-4 ${
+                    isOverdue
+                      ? "border-l-4 border-l-[#C2412D]"
+                      : isFlagged
+                      ? "border-l-4 border-l-[#D98A1F]"
+                      : ""
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h3 className="font-bold text-base text-[#111418]">
+                        {booking.vehicle_name}
+                      </h3>
+                      <p className="text-xs text-[#5B616B]">
+                        {formatShortDate(booking.startDate)} – {formatShortDate(booking.endDate)}
+                      </p>
+                    </div>
+                    <span className="font-display text-2xl text-[#111418]">
+                      ${Number(booking.totalprice || 0).toFixed(2)}
+                    </span>
+                  </div>
+
+                  <StatusBadge
+                    status={norm}
+                    overdueDays={booking.overdueDays}
+                    escalated={booking.escalated}
+                  />
+
+                  <div className="ticket-divider pt-3 text-sm space-y-1">
+                    <p>
+                      <span className="text-[#5B616B]">Name:</span>{" "}
+                      <span className="font-semibold">{booking.name}</span>
+                    </p>
+                    <p>
+                      <span className="text-[#5B616B]">Email:</span> {booking.email}
+                    </p>
+                    <p>
+                      <span className="text-[#5B616B]">Phone:</span> {booking.phone}
+                    </p>
+                    <p>
+                      <span className="text-[#5B616B]">Address:</span> {booking.address}
+                    </p>
+                    {booking.returnedAt && (
+                      <p className="text-xs font-medium text-[#111418] pt-1">
+                        Returned: {formatDateTime(booking.returnedAt)}
+                      </p>
+                    )}
+                    {booking.lateReturnNote && (
+                      <p className="text-xs text-[#9A3120] font-medium pt-1">
+                        Late note: {booking.lateReturnNote}
+                      </p>
+                    )}
+                    {booking.issueFlag?.reason && isFlagged && (
+                      <p className="text-xs text-[#7A4B00] font-medium pt-1">
+                        Issue: {booking.issueFlag.reason}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="ticket-divider pt-3">{renderActions(booking, true)}</div>
+                </div>
+              );
+            })}
+          </div>
+        </>
+      )}
+
+      <ConfirmModal
+        open={Boolean(deleteTarget)}
+        title="Delete this booking request?"
+        description={`Remove ${deleteTarget?.vehicle_name || "this booking"} from your received list?`}
+        confirmLabel="Delete"
+        danger
+        loading={Boolean(busyId)}
+        onConfirm={confirmDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
+
+      <ClearancePanel
+        open={Boolean(clearanceTarget)}
+        vehicleName={clearanceTarget?.booking.vehicle_name || ""}
+        mode={clearanceTarget?.mode || "complete"}
+        loading={Boolean(busyId)}
+        onClose={() => setClearanceTarget(null)}
+        onSubmit={async ({ note, finalPaymentConfirmed }) => {
+          if (!clearanceTarget) return;
+          const ok =
+            clearanceTarget.mode === "resolve"
+              ? await callAction(clearanceTarget.booking._id, "resolve", {
+                  resolutionNote: note,
+                  finalPaymentConfirmed,
+                })
+              : await callAction(clearanceTarget.booking._id, "complete", {
+                  conditionNote: note,
+                  finalPaymentConfirmed,
+                });
+          if (ok) setClearanceTarget(null);
+        }}
+      />
+
+      <FlagIssuePanel
+        open={Boolean(flagTarget)}
+        vehicleName={flagTarget?.vehicle_name || ""}
+        loading={Boolean(busyId)}
+        onClose={() => setFlagTarget(null)}
+        onSubmit={async (reason) => {
+          if (!flagTarget) return;
+          const ok = await callAction(flagTarget._id, "flag-issue", { reason });
+          if (ok) setFlagTarget(null);
+        }}
+      />
+
+      <LateNotePanel
+        open={Boolean(lateNoteTarget)}
+        vehicleName={lateNoteTarget?.vehicle_name || ""}
+        initialNote={lateNoteTarget?.lateReturnNote || ""}
+        initialEscalated={Boolean(lateNoteTarget?.escalated)}
+        loading={Boolean(busyId)}
+        onClose={() => setLateNoteTarget(null)}
+        onSubmit={async ({ note, escalated }) => {
+          if (!lateNoteTarget) return;
+          const ok = await callAction(lateNoteTarget._id, "late-note", { note, escalated });
+          if (ok) setLateNoteTarget(null);
+        }}
+      />
+    </section>
+  );
+}

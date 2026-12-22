@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500" viewBox="0 0 800 500">
+  <rect width="800" height="500" rx="16" fill="#0D0F12" stroke="#F5C518" stroke-width="4"/>
+  <rect x="24" y="24" width="752" height="64" rx="6" fill="#F5C518"/>
+  <text x="48" y="65" font-family="Arial, sans-serif" font-size="24" font-weight="700" fill="#0D0F12" letter-spacing="2">DEMO DRIVING LICENCE — SAMPLE</text>
+  <rect x="48" y="128" width="180" height="220" rx="8" fill="#161A1F" stroke="#2C323A" stroke-width="3"/>
+  <circle cx="138" cy="204" r="42" fill="#2A2F36"/>
+  <rect x="86" y="258" width="104" height="62" rx="18" fill="#2A2F36"/>
+  <text x="268" y="160" font-family="Arial, sans-serif" font-size="14" fill="#A7ADB6">HOLDER NAME</text>
+  <text x="268" y="192" font-family="Arial, sans-serif" font-size="26" font-weight="700" fill="#F4F1EA">SAMPLE RENTER ACCOUNT</text>
+  <text x="268" y="240" font-family="Arial, sans-serif" font-size="14" fill="#A7ADB6">LICENCE NO.</text>
+  <text x="268" y="270" font-family="Courier New, monospace" font-size="22" font-weight="700" fill="#F5C518">DEMO-DL-2026-000</text>
+  <text x="268" y="318" font-family="Arial, sans-serif" font-size="14" fill="#A7ADB6">CATEGORY</text>
+  <text x="268" y="346" font-family="Arial, sans-serif" font-size="20" font-weight="700" fill="#F4F1EA">CAR / BIKE / PICKUP</text>
+  <rect x="48" y="390" width="704" height="66" rx="6" fill="#C2412D" fill-opacity="0.2" stroke="#C2412D" stroke-width="2"/>
+  <text x="400" y="431" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" font-weight="700" fill="#FFABA0" letter-spacing="3">DEMO PLACEHOLDER — NOT A REAL LICENCE</text>
+</svg>

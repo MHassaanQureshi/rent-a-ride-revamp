@@ -1,0 +1,245 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-tarmac: #0D0F12;
+  --color-tarmac-2: #161A1F;
+  --color-asphalt: #2A2F36;
+  --color-paper: #F4F1EA;
+  --color-paper-2: #E9E4D8;
+  --color-lane: #F5C518;
+  --color-lane-hover: #FFD84A;
+  --color-ink: #111418;
+  --color-ink-muted: #5B616B;
+  --color-line: #D8D2C4;
+  --color-line-dark: #2C323A;
+  --color-danger: #C2412D;
+  --color-ok: #1F7A4D;
+
+  --color-background: var(--paper);
+  --color-foreground: var(--text);
+  --color-card: #ffffff;
+  --color-card-foreground: var(--text);
+  --color-popover: #ffffff;
+  --color-popover-foreground: var(--text);
+  --color-primary: var(--lane);
+  --color-primary-foreground: var(--text);
+  --color-secondary: var(--paper-2);
+  --color-secondary-foreground: var(--text);
+  --color-muted: var(--paper-2);
+  --color-muted-foreground: var(--muted);
+  --color-accent: var(--lane);
+  --color-accent-foreground: var(--text);
+  --color-destructive: var(--danger);
+  --color-destructive-foreground: #F4F1EA;
+  --color-border: var(--line);
+  --color-input: var(--line);
+  --color-ring: var(--focus);
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
+
+  --font-display: var(--font-anton), "Anton", "Bebas Neue", Impact, sans-serif;
+  --font-body: var(--font-manrope), "Manrope", system-ui, sans-serif;
+  --font-sans: var(--font-manrope), "Manrope", system-ui, sans-serif;
+}
+
+:root {
+  --tarmac: #0D0F12;
+  --tarmac-2: #161A1F;
+  --asphalt: #2A2F36;
+  --paper: #F4F1EA;
+  --paper-2: #E9E4D8;
+  --lane: #F5C518;
+  --lane-hover: #FFD84A;
+  --text: #111418;
+  --muted: #5B616B;
+  --text-on-dark: #F4F1EA;
+  --muted-on-dark: #A7ADB6;
+  --line: #D8D2C4;
+  --line-dark: #2C323A;
+  --danger: #C2412D;
+  --ok: #1F7A4D;
+  --focus: #F5C518;
+  --h1: clamp(2.5rem, 5.2vw, 4.5rem); /* max 72px at 1366x768 */
+  --h2: clamp(2rem, 4.2vw, 3.75rem);
+  --h3: clamp(1.25rem, 1rem + 0.6vw, 1.75rem);
+  --gutter: clamp(16px, 4vw, 48px);
+  --section: clamp(64px, 9vw, 128px);
+  --radius: 6px;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --background: var(--paper);
+  --foreground: var(--text);
+  --border: var(--line);
+  --input: var(--line);
+  --ring: var(--focus);
+}
+
+@media (max-height: 800px) and (min-width: 1024px) {
+  :root {
+    --h1: clamp(2.35rem, 6.8vh, 4.25rem);
+  }
+}
+
+html {
+  overflow-x: clip;
+  scroll-behavior: smooth;
+  font-family: var(--font-manrope), "Manrope", system-ui, sans-serif;
+}
+
+body {
+  overflow-x: clip;
+  background-color: var(--tarmac);
+  color: var(--text);
+  min-height: 100vh;
+  font-family: var(--font-manrope), "Manrope", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.font-display {
+  font-family: var(--font-anton), "Anton", "Bebas Neue", Impact, sans-serif;
+  letter-spacing: 0.015em;
+}
+
+.poster-kicker {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.poster-h1 {
+  font-family: var(--font-anton), "Anton", "Bebas Neue", Impact, sans-serif;
+  font-size: var(--h1);
+  line-height: 0.96;
+  letter-spacing: 0.015em;
+  text-transform: uppercase;
+}
+
+.poster-h2 {
+  font-family: var(--font-anton), "Anton", "Bebas Neue", Impact, sans-serif;
+  font-size: var(--h2);
+  line-height: 0.98;
+  letter-spacing: 0.015em;
+  text-transform: uppercase;
+}
+
+.poster-h3 {
+  font-family: var(--font-anton), "Anton", "Bebas Neue", Impact, sans-serif;
+  font-size: var(--h3);
+  line-height: 1.05;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+
+/* Road dashed dividers */
+.road-dash-h {
+  background-image: repeating-linear-gradient(
+    to right,
+    currentColor 0,
+    currentColor 14px,
+    transparent 14px,
+    transparent 26px
+  );
+  height: 2px;
+}
+
+.road-dash-v {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    currentColor 0,
+    currentColor 14px,
+    transparent 14px,
+    transparent 26px
+  );
+  width: 2px;
+}
+
+/* Header link yellow dash hover */
+.nav-dash-link {
+  position: relative;
+}
+.nav-dash-link::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -4px;
+  height: 2px;
+  background-color: var(--lane);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.22s var(--ease);
+}
+.nav-dash-link:hover::after,
+.nav-dash-link:focus-visible::after,
+.nav-dash-link[data-active="true"]::after {
+  transform: scaleX(1);
+}
+
+/* Why Choose Us desktop row hover */
+.poster-feature-row {
+  transition: background-color 0.2s var(--ease), transform 0.2s var(--ease);
+}
+.poster-feature-row .poster-feature-num {
+  transition: color 0.2s var(--ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  .poster-feature-row:hover {
+    background-color: rgba(233, 228, 216, 0.72);
+    transform: translateX(8px);
+  }
+  .poster-feature-row:hover .poster-feature-num {
+    color: var(--lane);
+  }
+}
+
+/* Ticket panel dashed cut line */
+.ticket-divider {
+  border-top: 1px dashed var(--line);
+}
+.ticket-divider-dark {
+  border-top: 1px dashed var(--line-dark);
+}
+
+/* Focus visibility */
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Calendar overrides for Road Poster theme */
+[data-slot="calendar"] {
+  --rdp-accent-color: #F5C518;
+  --rdp-accent-background-color: #F5C518;
+}
+[data-slot="calendar"] [data-selected-single="true"],
+[data-slot="calendar"] [data-range-start="true"],
+[data-slot="calendar"] [data-range-end="true"] {
+  background-color: #F5C518 !important;
+  color: #0D0F12 !important;
+  font-weight: 700;
+}
+[data-slot="calendar"] [data-range-middle="true"] {
+  background-color: rgba(245, 197, 24, 0.24) !important;
+  color: #111418 !important;
+}
+[data-slot="calendar"] button:disabled {
+  text-decoration: line-through;
+  opacity: 0.38;
+}
+
+/* Safety rule: content visible by default; respect reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .poster-feature-row:hover {
+    transform: none;
+  }
+}
