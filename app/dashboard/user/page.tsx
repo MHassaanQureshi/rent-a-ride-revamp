@@ -13,6 +13,8 @@ import ConfirmModal from "@/app/components/ConfirmModal";
 import { ReviewPanel } from "@/app/components/PostReceivedPanels";
 import { useToast } from "@/app/components/ToastProvider";
 import { useCurrency } from "@/app/components/CurrencyProvider";
+import ProofSheet, { ProofPayload } from "@/app/components/ProofSheet";
+import BookingChat from "@/app/components/BookingChat";
 import {
   BOOKING_STATUSES,
   formatDateTime,
@@ -57,6 +59,8 @@ interface BookingType {
     resolutionNote?: string;
   };
   userReview?: { rating: number; review: string } | null;
+  paymentState?: "unpaid" | "held_in_escrow" | "released_to_owner" | "refunded" | "partial_deduction";
+  lateFeePreview?: number;
 }
 
 const TABS = [
@@ -87,6 +91,16 @@ export default function UserDashboardPage() {
   }>({ open: false, type: "cancel", id: "", vehicleName: "" });
 
   const [reviewTarget, setReviewTarget] = useState<BookingType | null>(null);
+  const [cancelPreview, setCancelPreview] = useState<{
+    policy: string;
+    refundPercent: number | null;
+    refundAmount: number | null;
+  } | null>(null);
+  const [proofTarget, setProofTarget] = useState<{
+    booking: BookingType;
+    mode: "pickup" | "return";
+  } | null>(null);
+  const [chatTarget, setChatTarget] = useState<BookingType | null>(null);
 
   useEffect(() => {
     if (status === "unauthenticated") {
@@ -172,6 +186,28 @@ export default function UserDashboardPage() {
     } finally {
       setBusy(false);
       setConfirmState((p) => ({ ...p, open: false }));
+    }
+  };
+
+  const payDemo = async (id: string) => {
+    setBusy(true);
+    try {
+      const res = await fetch("/api/payments/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ bookingId: id, provider: "demo" }),
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok) {
+        toastSuccess("Payment held safely.");
+        fetchBookings();
+      } else {
+        toastError(data?.error?.message || "Payment could not be started.");
+      }
+    } catch {
+      toastError("Payment could not be started.");
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -338,6 +374,17 @@ export default function UserDashboardPage() {
                             overdueDays={booking.overdueDays}
                             escalated={booking.escalated}
                           />
+                          <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                            booking.paymentState === "held_in_escrow"
+                              ? "bg-[#ECFDF5] text-[#065F46]"
+                              : booking.paymentState === "released_to_owner"
+                                ? "bg-[#0F3D2E] text-white"
+                                : booking.paymentState === "refunded"
+                                  ? "bg-[#FEF3C7] text-[#92400E]"
+                                  : "bg-[#F6F5F2] text-[#64748B]"
+                          }`}>
+                            {(booking.paymentState || "unpaid").replaceAll("_", " ")}
+                          </span>
                           {booking.bookingNumber && (
                             <p className="text-xs font-mono text-[#5B616B]">
                               Ref: {booking.bookingNumber}
@@ -419,6 +466,11 @@ export default function UserDashboardPage() {
                           </div>
                         </div>
                       )}
+                      {isOverdue && typeof booking.lateFeePreview === "number" && (
+                        <p className="rounded-[12px] border border-[#DC2626]/20 bg-[#FEE2E2] px-3 py-2 text-xs font-bold text-[#991B1B]">
+                          Late fee preview: {formatPrice(booking.lateFeePreview)}
+                        </p>
+                      )}
 
                       {isFlagged && (
                         <div className="flex items-start gap-2 text-xs text-[#7A4B00] bg-[#D98A1F]/15 border border-[#D98A1F]/50 rounded-[4px] px-3.5 py-2.5">
@@ -454,6 +506,13 @@ export default function UserDashboardPage() {
                             onUploaded={fetchBookings}
                           />
                         )}
+                        <button
+                          type="button"
+                          onClick={() => setChatTarget(booking)}
+                          className="min-h-[42px] px-4 py-2 border border-[#0F3D2E] text-[#0F3D2E] rounded-[4px] text-xs font-bold uppercase tracking-wider"
+                        >
+                          Message
+                        </button>
                         {booking.hasDocuments && (
                           <Link
                             href={`/dashboard/slipshow/${booking._id}`}
@@ -466,34 +525,30 @@ export default function UserDashboardPage() {
                           <button
                             type="button"
                             disabled={busy}
-                            onClick={() =>
-                              callBookingAction(
-                                booking._id,
-                                "received",
-                                undefined,
-                                "Booking is now Active / In Use."
-                              )
-                            }
+                            onClick={() => setProofTarget({ booking, mode: "pickup" })}
                             className="min-h-[42px] px-4 py-2 bg-[#1F7A4D] hover:bg-[#175C3A] text-[#F4F1EA] rounded-[4px] text-xs font-bold uppercase tracking-wider transition-colors"
                           >
-                            Received
+                            I Received the Vehicle
                           </button>
                         )}
                         {isReturnable && (
                           <button
                             type="button"
                             disabled={busy}
-                            onClick={() =>
-                              callBookingAction(
-                                booking._id,
-                                "returned",
-                                undefined,
-                                "Marked as returned — waiting for owner clearance."
-                              )
-                            }
+                            onClick={() => setProofTarget({ booking, mode: "return" })}
                             className="min-h-[42px] px-4 py-2 bg-[#F5C518] hover:bg-[#FFD84A] text-[#0D0F12] rounded-[4px] text-xs font-bold uppercase tracking-wider transition-colors"
                           >
-                            Mark as Returned
+                            Mark Trip Complete / Returned
+                          </button>
+                        )}
+                        {(booking.paymentState || "unpaid") === "unpaid" && (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => payDemo(booking._id)}
+                            className="min-h-[42px] px-4 py-2 bg-[#10B981] hover:bg-[#059669] text-white rounded-[4px] text-xs font-bold uppercase tracking-wider"
+                          >
+                            Pay (Demo)
                           </button>
                         )}
                         {isCompleted && (
@@ -510,12 +565,19 @@ export default function UserDashboardPage() {
                           <button
                             type="button"
                             onClick={() =>
-                              setConfirmState({
-                                open: true,
-                                type: "cancel",
-                                id: booking._id,
-                                vehicleName: booking.vehicle_name,
-                              })
+                              {
+                                setCancelPreview(null);
+                                fetch(`/api/bookings/${booking._id}/cancel-preview`)
+                                  .then((response) => response.ok ? response.json() : null)
+                                  .then((data) => setCancelPreview(data))
+                                  .catch(() => setCancelPreview(null));
+                                setConfirmState({
+                                  open: true,
+                                  type: "cancel",
+                                  id: booking._id,
+                                  vehicleName: booking.vehicle_name,
+                                });
+                              }
                             }
                             className="min-h-[42px] px-4 py-2 border border-[#C2412D] text-[#C2412D] hover:bg-[#C2412D] hover:text-white rounded-[4px] text-xs font-bold uppercase tracking-wider transition-colors"
                           >
@@ -555,7 +617,9 @@ export default function UserDashboardPage() {
         }
         description={
           confirmState.type === "cancel"
-            ? `Are you sure you want to cancel your booking for ${confirmState.vehicleName}?`
+            ? cancelPreview
+              ? `${confirmState.vehicleName} · ${cancelPreview.policy} policy${cancelPreview.refundPercent !== null ? ` · estimated refund ${formatPrice(cancelPreview.refundAmount || 0)} (${cancelPreview.refundPercent}%)` : " · refund rules not configured"}`
+              : `Are you sure you want to cancel your booking for ${confirmState.vehicleName}?`
             : `This removes ${confirmState.vehicleName} from your booking list.`
         }
         confirmLabel={confirmState.type === "cancel" ? "Yes, Cancel" : "Delete"}
@@ -563,12 +627,41 @@ export default function UserDashboardPage() {
         loading={busy}
         onConfirm={() => {
           if (confirmState.type === "cancel") {
-            callBookingAction(confirmState.id, "status", { status: "cancelled" });
+            callBookingAction(confirmState.id, "cancel", { confirmed: true }, "Booking cancelled.");
           } else {
             deleteBooking(confirmState.id);
           }
         }}
         onCancel={() => setConfirmState((p) => ({ ...p, open: false }))}
+      />
+
+      <BookingChat
+        open={Boolean(chatTarget)}
+        bookingId={chatTarget?._id || ""}
+        vehicleName={chatTarget?.vehicle_name || "Booking"}
+        onClose={() => setChatTarget(null)}
+      />
+
+      <ProofSheet
+        open={Boolean(proofTarget)}
+        mode={proofTarget?.mode || "pickup"}
+        vehicleName={proofTarget?.booking.vehicle_name || ""}
+        loading={busy}
+        onClose={() => setProofTarget(null)}
+        onSubmit={(proof: ProofPayload) => {
+          if (!proofTarget) return;
+          callBookingAction(
+            proofTarget.booking._id,
+            proofTarget.mode === "pickup" ? "received" : "returned",
+            proofTarget.mode === "pickup"
+              ? { pickupProof: proof }
+              : { returnProof: proof },
+            proofTarget.mode === "pickup"
+              ? "Booking is now Active / In Use."
+              : "Marked as returned — waiting for owner confirmation."
+          );
+          setProofTarget(null);
+        }}
       />
 
       <ReviewPanel

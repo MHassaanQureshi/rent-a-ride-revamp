@@ -21,6 +21,7 @@ import {
 } from "@/lib/constants";
 import { useToast } from "./ToastProvider";
 import { useCurrency } from "./CurrencyProvider";
+import PriceBreakdown from "./PriceBreakdown";
 
 interface BookedRange {
   startDate: string;
@@ -40,6 +41,9 @@ interface VehicleType {
   toavailabilityDate: string;
   availability: string;
   provider_id: string;
+  driverMode?: "self_drive" | "with_driver" | "both";
+  driverFeePerDay?: number;
+  cancellationPolicy?: "flexible" | "moderate" | "strict";
 }
 
 interface ConfirmationData {
@@ -84,6 +88,14 @@ export default function BookingClient({
   const [address, setAddress] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<"" | "banktransfer" | "online">("");
   const [termsAccepted, setTermsAccepted] = useState(false);
+  const [driveMode, setDriveMode] = useState<"self_drive" | "with_driver">("self_drive");
+  const [quote, setQuote] = useState<{
+    rentalAmount: number;
+    driverFeeTotal: number;
+    platformFee: number | null;
+    securityDeposit: number | null;
+    totalToPay: number;
+  } | null>(null);
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
@@ -123,8 +135,28 @@ export default function BookingClient({
 
   const totalPrice = useMemo(() => {
     if (rentalDays <= 0) return 0;
-    return Math.round(rentalDays * Number(vehicle.price) * 100) / 100;
-  }, [rentalDays, vehicle.price]);
+    const driverFee =
+      driveMode === "with_driver"
+        ? rentalDays * Number(vehicle.driverFeePerDay || 0)
+        : 0;
+    return Math.round((rentalDays * Number(vehicle.price) + driverFee) * 100) / 100;
+  }, [rentalDays, vehicle.price, driveMode, vehicle.driverFeePerDay]);
+
+  useEffect(() => {
+    if (!startDateUser || !endDateUser) {
+      setQuote(null);
+      return;
+    }
+    const controller = new AbortController();
+    fetch(
+      `/api/bookings/quote?vehicleId=${vehicle._id}&start=${startDateUser.toISOString().slice(0, 10)}&end=${endDateUser.toISOString().slice(0, 10)}&driveMode=${driveMode}`,
+      { signal: controller.signal }
+    )
+      .then((response) => response.ok ? response.json() : null)
+      .then((data) => setQuote(data))
+      .catch(() => setQuote(null));
+    return () => controller.abort();
+  }, [vehicle._id, startDateUser, endDateUser, driveMode]);
 
   const isOwner = Boolean(session?.user?.id && session.user.id === vehicle.provider_id);
   const isPaused = vehicle.availability === "No";
@@ -176,6 +208,7 @@ export default function BookingClient({
           startDate: startDateUser!.toISOString().slice(0, 10),
           endDate: endDateUser!.toISOString().slice(0, 10),
           paymentmethod: paymentMethod,
+          driveMode,
         }),
       });
 
@@ -497,6 +530,24 @@ export default function BookingClient({
               <section className="bg-white border border-[#E5E7EB] rounded-[24px] p-5 sm:p-7 shadow-[0_6px_18px_rgba(20,23,26,0.04)]">
                 <p className="showroom-kicker mb-1">03 / Payment</p>
                 <h2 className="showroom-h3 text-[#14171A] mb-5">Payment Method</h2>
+                {(vehicle.driverMode === "with_driver" || vehicle.driverMode === "both") && (
+                  <div className="mb-5 grid grid-cols-2 gap-2">
+                    {(["self_drive", "with_driver"] as const).map((mode) => (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() => setDriveMode(mode)}
+                        className={`min-h-[48px] rounded-[14px] border text-sm font-bold ${
+                          driveMode === mode
+                            ? "border-[#0F3D2E] bg-[#ECFDF5] text-[#0F3D2E]"
+                            : "border-[#E5E7EB] text-[#64748B]"
+                        }`}
+                      >
+                        {mode === "self_drive" ? "Self-Drive" : `With Driver · PKR ${Number(vehicle.driverFeePerDay || 0).toLocaleString("en-PK")}/day`}
+                      </button>
+                    ))}
+                  </div>
+                )}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
                   <button
@@ -617,6 +668,20 @@ export default function BookingClient({
                       <span className="font-semibold">{rentalDays > 0 ? rentalDays : "—"}</span>
                     </div>
                   </div>
+
+                  {quote && (
+                    <div className="border-t border-[#E5E7EB] pt-4">
+                      <PriceBreakdown
+                        rentalAmount={quote.rentalAmount}
+                        driverFeeTotal={quote.driverFeeTotal}
+                        platformFee={quote.platformFee}
+                        securityDeposit={quote.securityDeposit}
+                        totalToPay={quote.totalToPay}
+                        compact
+                        policy={vehicle.cancellationPolicy}
+                      />
+                    </div>
+                  )}
 
                   <div className="border-t border-[#E5E7EB] pt-4">
                     <div className="flex items-baseline justify-between gap-2">

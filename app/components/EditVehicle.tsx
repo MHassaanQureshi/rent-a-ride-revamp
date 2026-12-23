@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Bike, Car, Check, Truck } from "lucide-react";
+import { ArrowLeft, Bike, Car, Check, Truck, Upload } from "lucide-react";
 import { toDateInputValue } from "@/lib/constants";
 import { useToast } from "./ToastProvider";
 import { CURRENCIES, CurrencyCode, convertToUsd } from "@/lib/currency";
@@ -23,6 +23,11 @@ interface VehicleType {
     toavailabilityDate: string;
     availability: string;
     provider_id: string;
+    driverMode?: "self_drive" | "with_driver" | "both";
+    driverFeePerDay?: number;
+    bookingMode?: "instant_book" | "request_to_approve";
+    cancellationPolicy?: "flexible" | "moderate" | "strict";
+    securityDeposit?: number;
   };
 }
 
@@ -46,12 +51,26 @@ export default function EditVehicle({ vehicle }: VehicleType) {
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [registrationDocs, setRegistrationDocs] = useState<Array<{ file: File; expiryDate: string }>>([]);
+  const [driverMode, setDriverMode] = useState<"self_drive" | "with_driver" | "both">(vehicle.driverMode || "self_drive");
+  const [driverFeePerDay, setDriverFeePerDay] = useState(String(vehicle.driverFeePerDay || 0));
+  const [bookingMode, setBookingMode] = useState<"instant_book" | "request_to_approve">(vehicle.bookingMode || "request_to_approve");
+  const [cancellationPolicy, setCancellationPolicy] = useState<"flexible" | "moderate" | "strict">(vehicle.cancellationPolicy || "moderate");
+  const [securityDeposit, setSecurityDeposit] = useState(vehicle.securityDeposit === undefined ? "" : String(vehicle.securityDeposit));
 
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
   ) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
+
+  const toBase64 = (file: File): Promise<string> =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(new Error("Could not read document."));
+      reader.readAsDataURL(file);
+    });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -79,10 +98,40 @@ export default function EditVehicle({ vehicle }: VehicleType) {
         body: JSON.stringify({
           ...formData,
           price: priceUsd,
+          driverMode,
+          driverFeePerDay: Number(driverFeePerDay || 0),
+          bookingMode,
+          cancellationPolicy,
+          ...(securityDeposit.trim() ? { securityDeposit: Number(securityDeposit) } : {}),
         }),
       });
       const data = await res.json().catch(() => null);
       if (res.ok) {
+        if (registrationDocs.length) {
+          if (registrationDocs.some((document) => !document.expiryDate)) {
+            setError("Each registration document must have an expiry date.");
+            setSaving(false);
+            return;
+          }
+          const today = new Date();
+          const todayValue = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+          if (registrationDocs.some((document) => document.expiryDate <= todayValue)) {
+            setError("Document expiry must be later than today.");
+            setSaving(false);
+            return;
+          }
+          const documents = await Promise.all(
+            registrationDocs.map(async (document) => ({
+              url: await toBase64(document.file),
+              expiryDate: document.expiryDate,
+            }))
+          );
+          await fetch(`/api/vehicles/${vehicle._id}/documents`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ registrationDocs: documents }),
+          });
+        }
         toastSuccess("Vehicle updated successfully!");
         router.push("/dashboard/provider#vehicle");
         router.refresh();
@@ -314,6 +363,92 @@ export default function EditVehicle({ vehicle }: VehicleType) {
                 />
               </div>
             </div>
+          </section>
+
+          <section className="bg-white border border-[#E5E7EB] rounded-[24px] p-6 sm:p-8">
+            <p className="showroom-kicker mb-1">Marketplace settings</p>
+            <h2 className="showroom-h3 text-[#14171A] mb-4">Driver & Booking</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              {(["self_drive", "with_driver", "both"] as const).map((mode) => (
+                <button key={mode} type="button" onClick={() => setDriverMode(mode)} className={`min-h-[48px] rounded-[14px] border text-sm font-bold ${driverMode === mode ? "border-[#0F3D2E] bg-[#ECFDF5] text-[#0F3D2E]" : "border-[#E5E7EB] text-[#64748B]"}`}>
+                  {mode === "self_drive" ? "Self-Drive" : mode === "with_driver" ? "With Driver" : "Both"}
+                </button>
+              ))}
+            </div>
+            {(driverMode === "with_driver" || driverMode === "both") && (
+              <label className="mt-4 block text-xs font-bold uppercase tracking-wider text-[#64748B]">Driver fee per day (PKR)<input type="number" min={0} value={driverFeePerDay} onChange={(event) => setDriverFeePerDay(event.target.value)} className="mt-1 h-[52px] w-full rounded-[14px] border border-[#E5E7EB] px-3 text-sm normal-case" /></label>
+            )}
+            <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {(["request_to_approve", "instant_book"] as const).map((mode) => (
+                <button key={mode} type="button" onClick={() => setBookingMode(mode)} className={`min-h-[48px] rounded-[14px] border text-sm font-bold ${bookingMode === mode ? "border-[#0F3D2E] bg-[#ECFDF5] text-[#0F3D2E]" : "border-[#E5E7EB] text-[#64748B]"}`}>
+                  {mode === "instant_book" ? "Instant Book" : "Approve First"}
+                </button>
+              ))}
+            </div>
+            <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="text-xs font-bold uppercase tracking-wider text-[#64748B]">
+                Cancellation policy
+                <select value={cancellationPolicy} onChange={(event) => setCancellationPolicy(event.target.value as "flexible" | "moderate" | "strict")} className="mt-1 h-[52px] w-full rounded-[14px] border border-[#E5E7EB] px-3 text-sm normal-case">
+                  <option value="flexible">Flexible</option>
+                  <option value="moderate">Moderate</option>
+                  <option value="strict">Strict</option>
+                </select>
+              </label>
+              <label className="text-xs font-bold uppercase tracking-wider text-[#64748B]">
+                Security deposit (PKR)
+                <input type="number" min={0} value={securityDeposit} onChange={(event) => setSecurityDeposit(event.target.value)} placeholder="Leave blank to use default" className="mt-1 h-[52px] w-full rounded-[14px] border border-[#E5E7EB] px-3 text-sm normal-case" />
+              </label>
+            </div>
+          </section>
+
+          <section className="bg-white border border-[#E5E7EB] rounded-[24px] p-6 sm:p-8">
+            <p className="showroom-kicker mb-1">Vehicle papers</p>
+            <h2 className="showroom-h3 text-[#14171A] mb-2">Registration Proof</h2>
+            <p className="text-sm text-[#64748B] mb-4">Upload a new registration book or card photo for review.</p>
+            <label className="min-h-[52px] inline-flex items-center gap-2 px-5 rounded-full border border-[#E5E7EB] text-sm font-bold text-[#0F3D2E] cursor-pointer">
+              <Upload className="h-4 w-4" />
+              {registrationDocs.length ? `${registrationDocs.length} document(s) selected` : "Select Documents"}
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                multiple
+                className="sr-only"
+                onChange={(event) =>
+                  setRegistrationDocs(
+                    Array.from(event.target.files || [])
+                      .filter((file) => ["image/png", "image/jpeg", "image/webp"].includes(file.type) && file.size <= 5 * 1024 * 1024)
+                      .slice(0, 6)
+                      .map((file) => ({ file, expiryDate: "" }))
+                  )
+                }
+              />
+            </label>
+            {registrationDocs.map((document, index) => (
+              <div key={`${document.file.name}-${index}`} className="mt-3 rounded-[14px] border border-[#E5E7EB] bg-[#F6F5F2] p-3">
+                <p className="text-sm font-bold text-[#14171A]">{document.file.name}</p>
+                <label className="mt-2 block text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                  Expiry date
+                  <input
+                    type="date"
+                    min={(() => {
+                      const tomorrow = new Date();
+                      tomorrow.setDate(tomorrow.getDate() + 1);
+                      return `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, "0")}-${String(tomorrow.getDate()).padStart(2, "0")}`;
+                    })()}
+                    value={document.expiryDate}
+                    onChange={(event) =>
+                      setRegistrationDocs((current) =>
+                        current.map((item, itemIndex) =>
+                          itemIndex === index ? { ...item, expiryDate: event.target.value } : item
+                        )
+                      )
+                    }
+                    className="mt-1 h-[48px] w-full rounded-[12px] border border-[#E5E7EB] bg-white px-3 text-sm normal-case"
+                    required
+                  />
+                </label>
+              </div>
+            ))}
           </section>
 
           {error && (

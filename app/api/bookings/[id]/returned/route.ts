@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { apiError, handleApiError } from "@/lib/api";
+import { apiError, formatZodErrors, handleApiError } from "@/lib/api";
 import { requireSession } from "@/lib/authz";
 import { BOOKING_STATUSES, computeOverdueDays, normalizeBookingStatus } from "@/lib/constants";
 import { loadBookingWithAccess } from "@/lib/queries";
+import { proofSchema } from "@/lib/validation";
 
 export async function POST(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
@@ -24,6 +25,11 @@ export async function POST(
       );
     }
 
+    const parsed = proofSchema.safeParse(await req.json().catch(() => null));
+    if (!parsed.success) {
+      return apiError("VALIDATION_ERROR", "Return photos, fuel level, and odometer are required.", 400, formatZodErrors(parsed.error.issues));
+    }
+
     const current = normalizeBookingStatus(doc.Delivery_status);
     if (current !== BOOKING_STATUSES.ACTIVE && current !== BOOKING_STATUSES.OVERDUE) {
       return apiError(
@@ -35,6 +41,14 @@ export async function POST(
 
     const now = new Date();
     doc.returnedAt = now;
+    doc.returnProof = {
+      photos: parsed.data.photos,
+      fuelLevel: parsed.data.fuelLevel,
+      odometerKm: parsed.data.odometerKm,
+      note: parsed.data.note,
+      at: now,
+      by: "renter",
+    };
     doc.Delivery_status = BOOKING_STATUSES.RETURNED;
     doc.statusHistory = [
       ...(doc.statusHistory || []),

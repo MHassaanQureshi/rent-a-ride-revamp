@@ -6,6 +6,7 @@ import { AnimatePresence, motion, useReducedMotion, useScroll, useTransform } fr
 import { Bike, Car, ChevronDown, Package, Sparkles } from "lucide-react";
 import ScrollReveal from "./motion/ScrollReveal";
 import { useCurrency } from "./CurrencyProvider";
+import VerifiedBadge from "./VerifiedBadge";
 
 export interface HomeVehicle {
   _id: string;
@@ -16,6 +17,7 @@ export interface HomeVehicle {
   city?: string;
   price: number;
   image: string[];
+  docVerificationStatus?: string;
 }
 
 const tripOptions = [
@@ -167,6 +169,7 @@ export default function HomeSections({ vehicles, isSignedIn }: { vehicles: HomeV
                   <div className="absolute inset-x-0 bottom-0 p-5 text-white">
                     <p className="text-xs font-bold uppercase tracking-wider text-white/75">{vehicle.city || "City not listed"}</p>
                     <h3 className="mt-1 font-display text-2xl">{vehicle.name}</h3>
+                    <div className="mt-2"><VerifiedBadge status={vehicle.docVerificationStatus} /></div>
                     <span className="mt-3 inline-flex rounded-full bg-[#0F3D2E] px-4 py-2 text-sm font-bold">{formatPrice(vehicle.price, { compact: true })} / day</span>
                   </div>
                 </Link>

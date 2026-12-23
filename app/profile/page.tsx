@@ -6,6 +6,8 @@ import { signOut, useSession } from "next-auth/react";
 import { CheckCircle2, ShieldAlert, Trash2 } from "lucide-react";
 import ConfirmModal from "@/app/components/ConfirmModal";
 import { useToast } from "@/app/components/ToastProvider";
+import BottomSheet from "@/app/components/motion/BottomSheet";
+import VerifiedBadge from "@/app/components/VerifiedBadge";
 
 interface ProfileData {
   name: string;
@@ -15,6 +17,10 @@ interface ProfileData {
   role: string;
   documentsUploaded?: boolean;
   documentsCount?: number;
+  verificationStatus?: "unverified" | "pending_review" | "verified" | "rejected";
+  verificationNote?: string;
+  providerApprovalStatus?: "unapproved" | "pending" | "approved" | "rejected";
+  providerApprovalNote?: string;
 }
 
 export default function ProfilePage() {
@@ -31,6 +37,10 @@ export default function ProfilePage() {
     role: "",
     documentsUploaded: false,
     documentsCount: 0,
+    verificationStatus: "unverified",
+    verificationNote: "",
+    providerApprovalStatus: "unapproved",
+    providerApprovalNote: "",
   });
 
   const [savingDetails, setSavingDetails] = useState(false);
@@ -43,6 +53,20 @@ export default function ProfilePage() {
 
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [verificationOpen, setVerificationOpen] = useState(false);
+  const [verificationLoading, setVerificationLoading] = useState(false);
+  const [verificationFiles, setVerificationFiles] = useState<Record<string, File | null>>({
+    cnicFront: null,
+    cnicBack: null,
+    licenseFront: null,
+    licenseBack: null,
+  });
+  const [verificationExpiry, setVerificationExpiry] = useState<Record<string, string>>({
+    cnicFront: "",
+    cnicBack: "",
+    licenseFront: "",
+    licenseBack: "",
+  });
 
   useEffect(() => {
     if (status === "unauthenticated") {
@@ -65,6 +89,10 @@ export default function ProfilePage() {
             role: data.role || "user",
             documentsUploaded: Boolean(data.documentsUploaded),
             documentsCount: Number(data.documentsCount || 0),
+            verificationStatus: data.verificationStatus || "unverified",
+            verificationNote: data.verificationNote || "",
+            providerApprovalStatus: data.providerApprovalStatus || (data.role === "provider" ? "approved" : "unapproved"),
+            providerApprovalNote: data.providerApprovalNote || "",
           });
         } else if (res.status === 401) {
           router.push("/auth/login?callbackUrl=/profile");
@@ -136,6 +164,87 @@ export default function ProfilePage() {
       setPasswordError("Network error while updating password.");
     } finally {
       setSavingPassword(false);
+    }
+  };
+
+  const toBase64 = (file: File): Promise<string> =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(new Error("Could not read document."));
+      reader.readAsDataURL(file);
+    });
+
+  const submitVerification = async () => {
+    if (!verificationFiles.cnicFront || !verificationFiles.cnicBack) {
+      toastError("CNIC front and back are required.");
+      return;
+    }
+    if (profile.role === "user" && (!verificationFiles.licenseFront || !verificationFiles.licenseBack)) {
+      toastError("Driving license front and back are required.");
+      return;
+    }
+    const requiredKeys =
+      profile.role === "user"
+        ? ["cnicFront", "cnicBack", "licenseFront", "licenseBack"]
+        : ["cnicFront", "cnicBack"];
+    const today = new Date();
+    const todayValue = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+    for (const key of requiredKeys) {
+      if (!verificationExpiry[key]) {
+        toastError(`Expiry date is required for ${key.replace(/([A-Z])/g, " $1").trim()}.`);
+        return;
+      }
+      if (verificationExpiry[key] <= todayValue) {
+        toastError("Document expiry must be later than today.");
+        return;
+      }
+    }
+    setVerificationLoading(true);
+    try {
+      const payload: Record<string, { url: string; expiryDate: string }> = {
+        cnicFront: {
+          url: await toBase64(verificationFiles.cnicFront),
+          expiryDate: verificationExpiry.cnicFront,
+        },
+        cnicBack: {
+          url: await toBase64(verificationFiles.cnicBack),
+          expiryDate: verificationExpiry.cnicBack,
+        },
+      };
+      if (verificationFiles.licenseFront) {
+        payload.licenseFront = {
+          url: await toBase64(verificationFiles.licenseFront),
+          expiryDate: verificationExpiry.licenseFront,
+        };
+      }
+      if (verificationFiles.licenseBack) {
+        payload.licenseBack = {
+          url: await toBase64(verificationFiles.licenseBack),
+          expiryDate: verificationExpiry.licenseBack,
+        };
+      }
+      const res = await fetch("/api/verification/me", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        toastError(data?.error?.message || "Verification upload failed.");
+        return;
+      }
+      setProfile((current) => ({
+        ...current,
+        verificationStatus: data.verificationStatus || "pending_review",
+        verificationNote: "",
+      }));
+      setVerificationOpen(false);
+      toastSuccess("Verification papers submitted for review.");
+    } catch {
+      toastError("Could not upload verification papers.");
+    } finally {
+      setVerificationLoading(false);
     }
   };
 
@@ -298,24 +407,53 @@ export default function ProfilePage() {
             </section>
 
             {/* 03 Verification */}
-            <section className="bg-white border border-[#D8D2C4] rounded-[6px] p-6 sm:p-8 flex items-start gap-4">
-              {profile.documentsUploaded ? (
-                <CheckCircle2 className="w-6 h-6 text-[#1F7A4D] shrink-0 mt-0.5" />
-              ) : (
-                <ShieldAlert className="w-6 h-6 text-[#5B616B] shrink-0 mt-0.5" />
-              )}
-              <div>
-                <p className="poster-kicker text-[#5B616B] mb-1">03 / Verification</p>
-                <h2 className="poster-h3 text-[#111418] mb-1">Documents Status</h2>
-                <p className="text-sm text-[#5B616B]">
-                  {profile.documentsUploaded
-                    ? `Documents uploaded on ${profile.documentsCount} ${
-                        profile.documentsCount === 1 ? "booking" : "bookings"
-                      }.`
-                    : "No booking documents uploaded yet. Upload your 50% slip, driving licence, and ID card when requested on a booking."}
-                </p>
+            <section className="bg-white border border-[#E5E7EB] rounded-[24px] p-6 sm:p-8">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <p className="showroom-kicker mb-1">03 / Verification</p>
+                  <h2 className="showroom-h3 text-[#14171A] mb-2">Identity Papers</h2>
+                </div>
+                <VerifiedBadge status={profile.verificationStatus} />
               </div>
+              {profile.verificationStatus === "pending_review" && (
+                <p className="text-sm text-[#D97706]">Under review — we are checking your papers.</p>
+              )}
+              {profile.verificationStatus === "rejected" && (
+                <p className="text-sm text-[#C2410C]">
+                  Rejected: {profile.verificationNote || "Please upload clearer documents."}
+                </p>
+              )}
+              {profile.verificationStatus === "unverified" && (
+                <p className="text-sm text-[#64748B]">Not verified. Upload your CNIC and {profile.role === "user" ? "driving license" : "provider identity papers"}.</p>
+              )}
+              <button
+                type="button"
+                onClick={() => setVerificationOpen(true)}
+                className="mt-5 min-h-[46px] px-6 rounded-full bg-[#0F3D2E] text-white text-sm font-bold"
+              >
+                {profile.verificationStatus === "rejected" || profile.verificationStatus === "unverified"
+                  ? "Start Verification"
+                  : "View or Update Papers"}
+              </button>
             </section>
+
+            {profile.role === "provider" && (
+              <section className="bg-white border border-[#E5E7EB] rounded-[24px] p-6 sm:p-8">
+                <p className="showroom-kicker mb-1">Provider approval</p>
+                <h2 className="showroom-h3 text-[#14171A] mb-2">Listing access</h2>
+                {profile.providerApprovalStatus === "approved" ? (
+                  <p className="text-sm font-bold text-[#059669]">Approved — you can add and manage vehicles.</p>
+                ) : profile.providerApprovalStatus === "rejected" ? (
+                  <p className="text-sm text-[#DC2626]">
+                    Rejected: {profile.providerApprovalNote || "Please update your application."}
+                  </p>
+                ) : (
+                  <p className="text-sm text-[#D97706]">
+                    Waiting for Super Admin approval. Complete your identity documents while you wait.
+                  </p>
+                )}
+              </section>
+            )}
 
             {/* 04 Danger Zone */}
             <section className="bg-white border border-[#C2412D]/40 rounded-[6px] p-6 sm:p-8">
@@ -336,6 +474,72 @@ export default function ProfilePage() {
           </>
         )}
       </div>
+
+      <BottomSheet
+        open={verificationOpen}
+        onClose={() => setVerificationOpen(false)}
+        title="Identity Verification"
+        kicker="Trust & Safety"
+      >
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {[
+            ["cnicFront", "CNIC front"],
+            ["cnicBack", "CNIC back"],
+            ...(profile.role === "user"
+              ? [["licenseFront", "Driving license front"], ["licenseBack", "Driving license back"]] as Array<[string, string]>
+              : []),
+          ].map(([key, label]) => (
+            <div
+              key={key}
+              className="rounded-[16px] border border-[#E5E7EB] bg-[#F6F5F2] p-3"
+            >
+              <label className="min-h-[100px] rounded-[14px] border border-dashed border-[#CBD5E1] bg-white p-3 text-sm font-bold text-[#14171A] flex flex-col items-center justify-center gap-2 cursor-pointer">
+                <ShieldAlert className="h-5 w-5 text-[#0F3D2E]" />
+                {verificationFiles[key]?.name || label}
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  className="sr-only"
+                  onChange={(event) =>
+                    setVerificationFiles((current) => ({
+                      ...current,
+                      [key]: event.target.files?.[0] || null,
+                    }))
+                  }
+                />
+              </label>
+              <label className="mt-3 block text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                Expiry date
+                <input
+                  type="date"
+                  min={(() => {
+                    const tomorrow = new Date();
+                    tomorrow.setDate(tomorrow.getDate() + 1);
+                    return `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, "0")}-${String(tomorrow.getDate()).padStart(2, "0")}`;
+                  })()}
+                  value={verificationExpiry[key]}
+                  onChange={(event) =>
+                    setVerificationExpiry((current) => ({
+                      ...current,
+                      [key]: event.target.value,
+                    }))
+                  }
+                  className="mt-1 h-[48px] w-full rounded-[12px] border border-[#E5E7EB] bg-white px-3 text-sm normal-case"
+                  required
+                />
+              </label>
+            </div>
+          ))}
+        </div>
+        <button
+          type="button"
+          disabled={verificationLoading}
+          onClick={submitVerification}
+          className="mt-5 min-h-[52px] w-full rounded-full bg-[#0F3D2E] text-white text-sm font-bold disabled:opacity-50"
+        >
+          {verificationLoading ? "Submitting..." : "Submit for Review"}
+        </button>
+      </BottomSheet>
 
       <ConfirmModal
         open={confirmDelete}

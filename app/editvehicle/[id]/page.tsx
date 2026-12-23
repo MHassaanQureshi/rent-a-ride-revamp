@@ -6,6 +6,7 @@ import EditVehicle from "@/app/components/EditVehicle";
 import { connectDataBase } from "@/lib/db";
 import { isValidObjectId } from "@/lib/api";
 import Vehicle from "@/models/vehicle";
+import User from "@/models/user";
 
 interface VehicleDoc {
   _id: string;
@@ -33,6 +34,16 @@ export default async function EditVehiclePage({
 
   if (!session?.user?.id) {
     redirect(`/auth/login?callbackUrl=${encodeURIComponent(`/editvehicle/${id}`)}`);
+  }
+
+  await connectDataBase();
+  if (session.user.role === "provider") {
+    const provider = await User.findById(session.user.id)
+      .select("providerApprovalStatus")
+      .lean<{ providerApprovalStatus?: "pending" | "approved" | "rejected" | "unapproved" } | null>();
+    if (provider?.providerApprovalStatus && provider.providerApprovalStatus !== "approved") {
+      redirect("/profile");
+    }
   }
 
   if (!isValidObjectId(id)) {

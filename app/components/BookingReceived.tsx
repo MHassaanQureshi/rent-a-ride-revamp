@@ -4,9 +4,10 @@ import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import StatusBadge from "./StatusBadge";
 import ConfirmModal from "./ConfirmModal";
-import { ClearancePanel, FlagIssuePanel, LateNotePanel } from "./PostReceivedPanels";
+import { ClearancePanel, FlagIssuePanel, LateNotePanel, ReturnVerificationSheet, ReviewPanel } from "./PostReceivedPanels";
 import { useToast } from "./ToastProvider";
 import { useCurrency } from "./CurrencyProvider";
+import BookingChat from "./BookingChat";
 import {
   BOOKING_STATUSES,
   formatDateTime,
@@ -41,6 +42,9 @@ interface BookingType {
   lateReturnNote?: string;
   escalated?: boolean;
   conditionNote?: string;
+  providerReceivedBackAt?: string;
+  pickupProof?: any;
+  returnProof?: any;
   issueFlag?: {
     active?: boolean;
     reason?: string;
@@ -68,6 +72,9 @@ export default function BookingReceived({
   } | null>(null);
   const [flagTarget, setFlagTarget] = useState<BookingType | null>(null);
   const [lateNoteTarget, setLateNoteTarget] = useState<BookingType | null>(null);
+  const [verificationTarget, setVerificationTarget] = useState<BookingType | null>(null);
+  const [reviewTarget, setReviewTarget] = useState<BookingType | null>(null);
+  const [chatTarget, setChatTarget] = useState<BookingType | null>(null);
 
   const fetchReceived = useCallback(async () => {
     setLoading(true);
@@ -163,7 +170,7 @@ export default function BookingReceived({
       !isCancelledStatus(norm) &&
       norm !== BOOKING_STATUSES.WAITING_CONFIRMATION;
     const canMarkReturned =
-      norm === BOOKING_STATUSES.ACTIVE || norm === BOOKING_STATUSES.OVERDUE;
+      norm === BOOKING_STATUSES.RETURNED && !booking.providerReceivedBackAt;
     const canToggleBalance =
       norm === BOOKING_STATUSES.ACTIVE ||
       norm === BOOKING_STATUSES.OVERDUE ||
@@ -171,6 +178,7 @@ export default function BookingReceived({
     const isOverdue = norm === BOOKING_STATUSES.OVERDUE;
     const isReturned = norm === BOOKING_STATUSES.RETURNED;
     const isFlagged = norm === BOOKING_STATUSES.FLAGGED_ISSUE;
+    const isCompleted = norm === BOOKING_STATUSES.COMPLETED;
     const canDelete = isDeletableBookingStatus(norm);
 
     const btnSize = mobile ? "min-h-[42px] px-3 py-2 w-full" : "px-2.5 py-1.5";
@@ -178,14 +186,20 @@ export default function BookingReceived({
 
     return (
       <div className={mobile ? "grid grid-cols-1 sm:grid-cols-2 gap-2" : "flex flex-wrap gap-1.5"}>
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => setChatTarget(booking)}
+          className={`${btnSize} border border-[#0F3D2E] text-[#0F3D2E] bg-white rounded-[4px] text-xs font-bold disabled:opacity-50`}
+        >
+          Message
+        </button>
         {canAccept && (
           <button
             type="button"
             disabled={disabled}
             onClick={() =>
-              callAction(booking._id, "status", {
-                status: BOOKING_STATUSES.WAITING_PAYMENT,
-              })
+              callAction(booking._id, "accept")
             }
             className={`${btnSize} bg-[#1F7A4D] hover:bg-[#175C3A] text-[#F4F1EA] rounded-[4px] text-xs font-bold disabled:opacity-50`}
           >
@@ -197,7 +211,7 @@ export default function BookingReceived({
             type="button"
             disabled={disabled}
             onClick={() =>
-              callAction(booking._id, "status", { status: BOOKING_STATUSES.DECLINED })
+              callAction(booking._id, "decline")
             }
             className={`${btnSize} border border-[#C2412D] text-[#C2412D] hover:bg-[#C2412D] hover:text-white rounded-[4px] text-xs font-bold disabled:opacity-50`}
           >
@@ -233,14 +247,14 @@ export default function BookingReceived({
             onClick={() =>
               callAction(
                 booking._id,
-                "returned",
+                "received-back",
                 undefined,
                 "Vehicle marked as returned."
               )
             }
             className={`${btnSize} bg-[#F5C518] hover:bg-[#FFD84A] text-[#0D0F12] rounded-[4px] text-xs font-bold disabled:opacity-50`}
           >
-            Vehicle Returned
+            Yes, I Received It Back
           </button>
         )}
         {isOverdue && (
@@ -255,22 +269,32 @@ export default function BookingReceived({
         )}
         {isReturned && (
           <>
-            <button
+            {booking.providerReceivedBackAt && (
+              <button
+                type="button"
+                disabled={disabled}
+                onClick={() => setVerificationTarget(booking)}
+                className={`${btnSize} border border-[#0F3D2E] text-[#0F3D2E] bg-white rounded-[4px] text-xs font-bold disabled:opacity-50`}
+              >
+                Return Check
+              </button>
+            )}
+            {booking.providerReceivedBackAt && <button
               type="button"
               disabled={disabled}
               onClick={() => setClearanceTarget({ booking, mode: "complete" })}
               className={`${btnSize} bg-[#1F7A4D] hover:bg-[#175C3A] text-[#F4F1EA] rounded-[4px] text-xs font-bold disabled:opacity-50`}
             >
               Clear &amp; Complete Booking
-            </button>
-            <button
+            </button>}
+            {booking.providerReceivedBackAt && <button
               type="button"
               disabled={disabled}
               onClick={() => setFlagTarget(booking)}
               className={`${btnSize} bg-[#D98A1F] hover:bg-[#BC7415] text-[#0D0F12] rounded-[4px] text-xs font-bold disabled:opacity-50`}
             >
               Flag Issue
-            </button>
+            </button>}
           </>
         )}
         {isFlagged && (
@@ -281,6 +305,16 @@ export default function BookingReceived({
             className={`${btnSize} bg-[#1F7A4D] hover:bg-[#175C3A] text-[#F4F1EA] rounded-[4px] text-xs font-bold disabled:opacity-50`}
           >
             Resolve &amp; Complete
+          </button>
+        )}
+        {isCompleted && (
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => setReviewTarget(booking)}
+            className={`${btnSize} border border-[#0F3D2E] text-[#0F3D2E] bg-white rounded-[4px] text-xs font-bold disabled:opacity-50`}
+          >
+            Review Renter
           </button>
         )}
         {canToggleBalance && (
@@ -541,6 +575,66 @@ export default function BookingReceived({
           </div>
         </>
       )}
+
+      <BookingChat
+        open={Boolean(chatTarget)}
+        bookingId={chatTarget?._id || ""}
+        vehicleName={chatTarget?.vehicle_name || "Booking"}
+        onClose={() => setChatTarget(null)}
+      />
+
+      <ReviewPanel
+        open={Boolean(reviewTarget)}
+        vehicleName={reviewTarget?.name || "Renter"}
+        loading={Boolean(busyId)}
+        onClose={() => setReviewTarget(null)}
+        onSubmit={async ({ rating, review }) => {
+          if (!reviewTarget) return;
+          setBusyId(reviewTarget._id);
+          try {
+            const res = await fetch("/api/reviews/renter", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ booking_id: reviewTarget._id, rating, review }),
+            });
+            const data = await res.json().catch(() => null);
+            if (res.ok) {
+              toastSuccess("Renter review saved.");
+              setReviewTarget(null);
+              fetchReceived();
+            } else {
+              toastError(data?.error?.message || "Could not save review.");
+            }
+          } catch {
+            toastError("Could not save review.");
+          } finally {
+            setBusyId(null);
+          }
+        }}
+      />
+
+      <ReturnVerificationSheet
+        open={Boolean(verificationTarget)}
+        vehicleName={verificationTarget?.vehicle_name || ""}
+        returnedAt={verificationTarget?.returnedAt}
+        loading={Boolean(busyId)}
+        pickupProof={verificationTarget?.pickupProof}
+        returnProof={verificationTarget?.returnProof}
+        onClose={() => setVerificationTarget(null)}
+        onClearBooking={async (payload) => {
+          if (!verificationTarget) return;
+          const ok = await callAction(verificationTarget._id, "clear", {
+            conditionNote: payload.conditionNote,
+            finalPaymentConfirmed: payload.finalPaymentConfirmed,
+          });
+          if (ok) setVerificationTarget(null);
+        }}
+        onReportDamage={async (payload) => {
+          if (!verificationTarget) return;
+          const ok = await callAction(verificationTarget._id, "damage", payload);
+          if (ok) setVerificationTarget(null);
+        }}
+      />
 
       <ConfirmModal
         open={Boolean(deleteTarget)}

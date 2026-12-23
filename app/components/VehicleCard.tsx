@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { Car } from "lucide-react";
 import PriceTag from "./PriceTag";
+import VerifiedBadge from "./VerifiedBadge";
 
 export interface VehicleCardData {
   _id: string;
@@ -17,6 +18,8 @@ export interface VehicleCardData {
   availability?: string;
   city?: string;
   Vehicletype: string;
+  docVerificationStatus?: string;
+  featured?: boolean;
 }
 
 export default function VehicleCard({ vehicle }: { vehicle: VehicleCardData }) {
@@ -47,6 +50,11 @@ export default function VehicleCard({ vehicle }: { vehicle: VehicleCardData }) {
 
         {/* Top-left Availability Pill */}
         <div className="absolute top-3 left-3">
+          {vehicle.featured && (
+            <span className="mr-2 inline-flex items-center px-2.5 py-1 rounded-full bg-[#F97316] text-white text-[11px] font-bold">
+              Featured
+            </span>
+          )}
           {isPaused ? (
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FEE2E2] text-[#DC2626] text-xs font-semibold border border-[#DC2626]/20">
               <span className="w-1.5 h-1.5 rounded-full bg-[#DC2626]" />
@@ -77,6 +85,8 @@ export default function VehicleCard({ vehicle }: { vehicle: VehicleCardData }) {
           </p>
           <h2 className="font-display text-xl sm:text-[22px] text-[#14171A] leading-snug capitalize">
             {vehicle.name}
+            {" "}
+            <VerifiedBadge status={vehicle.docVerificationStatus} compact />
           </h2>
           <p className="text-sm text-[#64748B] mt-1">
             {vehicle.model} · {vehicle.fuel_type}

@@ -14,6 +14,7 @@ import {
   Menu,
   Plus,
   User as UserIcon,
+  Bell,
 } from "lucide-react";
 import CurrencySelector from "../CurrencySelector";
 import BottomSheet from "./BottomSheet";
@@ -30,6 +31,8 @@ export default function SiteHeader() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const accountRef = useRef<HTMLDivElement | null>(null);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [notifications, setNotifications] = useState<Array<{ _id: string; title: string; body: string; link: string; read: boolean }>>([]);
 
   const isHome = pathname === "/";
   const isDetailImmersive = pathname.startsWith("/listing/") && pathname !== "/listing";
@@ -66,6 +69,14 @@ export default function SiteHeader() {
     setMenuOpen(false);
     setAccountOpen(false);
   }, [pathname]);
+
+  useEffect(() => {
+    if (!session) return;
+    fetch("/api/notifications")
+      .then((response) => response.ok ? response.json() : [])
+      .then((data) => setNotifications(Array.isArray(data) ? data : []))
+      .catch(() => setNotifications([]));
+  }, [session]);
 
   return (
     <>
@@ -116,6 +127,45 @@ export default function SiteHeader() {
           {/* Right: Currency + Auth */}
           <div className="flex items-center gap-3 shrink-0">
             <CurrencySelector variant="header" />
+            {session && (
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setNotificationsOpen((value) => !value)}
+                  aria-label="Notifications"
+                  className="relative h-10 w-10 rounded-full border border-[#E5E7EB] bg-white flex items-center justify-center"
+                >
+                  <Bell className="h-4 w-4 text-[#0F3D2E]" />
+                  {notifications.some((item) => !item.read) && (
+                    <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[#F97316]" />
+                  )}
+                </button>
+                {notificationsOpen && (
+                  <div className="absolute right-0 mt-2 w-[320px] max-h-[420px] overflow-y-auto rounded-[20px] border border-[#E5E7EB] bg-white p-2 shadow-[0_12px_30px_rgba(20,23,26,.12)]">
+                    {notifications.length === 0 ? (
+                      <p className="px-3 py-4 text-sm text-[#64748B]">No updates yet.</p>
+                    ) : notifications.map((item) => (
+                      <Link
+                        key={item._id}
+                        href={item.link || "/"}
+                        onClick={() => {
+                          setNotificationsOpen(false);
+                          fetch("/api/notifications/read", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ id: item._id }),
+                          }).catch(() => undefined);
+                        }}
+                        className={`block rounded-[14px] px-3 py-3 ${item.read ? "bg-white" : "bg-[#ECFDF5]"}`}
+                      >
+                        <p className="text-sm font-bold text-[#14171A]">{item.title}</p>
+                        {item.body && <p className="mt-1 text-xs text-[#64748B]">{item.body}</p>}
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
 
             {!session ? (
               <div className="flex items-center gap-3 ml-1">

@@ -7,6 +7,36 @@ import { requireSession } from "@/lib/authz";
 import { BOOKING_STATUSES, normalizeBookingStatus } from "@/lib/constants";
 import { reviewCreateSchema } from "@/lib/validation";
 
+export async function GET(req: NextRequest) {
+  try {
+    await connectDataBase();
+    const vehicleId = req.nextUrl.searchParams.get("vehicleId");
+    if (!vehicleId || !isValidObjectId(vehicleId)) {
+      return apiError("INVALID_ID", "A valid vehicleId is required.", 400);
+    }
+    const reviews = await Review.find({
+      Vehicle_id: vehicleId,
+      direction: "renter_to_vehicle",
+    }).sort({ createdAt: -1 }).limit(50).lean();
+    const count = reviews.length;
+    const average = count
+      ? reviews.reduce((sum, item) => sum + Number(item.rating || 0), 0) / count
+      : 0;
+    return NextResponse.json({
+      average: Number(average.toFixed(1)),
+      count,
+      reviews: reviews.map((item) => ({
+        name: item.name || "Renter",
+        rating: item.rating,
+        review: item.review,
+        createdAt: item.createdAt,
+      })),
+    });
+  } catch (err) {
+    return handleApiError(err, "GET /api/reviews");
+  }
+}
+
 export async function POST(req: NextRequest) {
   try {
     const { user: sessionUser, response } = await requireSession();
@@ -32,6 +62,7 @@ export async function POST(req: NextRequest) {
       _id: { toString(): string };
       user_id?: { toString(): string };
       Vehicle_id?: { toString(): string };
+      provider_id?: { toString(): string };
       Delivery_status: string;
     } | null>();
 
@@ -44,7 +75,7 @@ export async function POST(req: NextRequest) {
     }
 
     const status = normalizeBookingStatus(bookingDoc.Delivery_status);
-    if (status !== BOOKING_STATUSES.COMPLETED && status !== BOOKING_STATUSES.RECEIVED) {
+    if (status !== BOOKING_STATUSES.COMPLETED) {
       return apiError(
         "INVALID_TRANSITION",
         "You can leave a review only after the booking is completed.",
@@ -53,7 +84,7 @@ export async function POST(req: NextRequest) {
     }
 
     const review = await Review.findOneAndUpdate(
-      { booking_id: bookingDoc._id, user_id: sessionUser.id },
+      { booking_id: bookingDoc._id, direction: "renter_to_vehicle" },
       {
         $set: {
           Vehicle_id: bookingDoc.Vehicle_id,
@@ -62,6 +93,8 @@ export async function POST(req: NextRequest) {
           name: sessionUser.name,
           rating: parsed.data.rating,
           review: parsed.data.review,
+          direction: "renter_to_vehicle",
+          targetUser_id: bookingDoc.provider_id,
         },
       },
       { new: true, upsert: true }

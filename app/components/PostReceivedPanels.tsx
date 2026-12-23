@@ -90,6 +90,8 @@ export function ReturnVerificationSheet({
   onClose,
   onClearBooking,
   onReportDamage,
+  pickupProof,
+  returnProof,
 }: {
   open: boolean;
   vehicleName: string;
@@ -99,6 +101,8 @@ export function ReturnVerificationSheet({
   onClose: () => void;
   onClearBooking: (payload: { conditionNote: string; finalPaymentConfirmed: boolean }) => void;
   onReportDamage: (payload: { description: string; photos: string[]; repairNote: string }) => void;
+  pickupProof?: any;
+  returnProof?: any;
 }) {
   const [choice, setChoice] = useState<"none" | "damage" | null>(null);
   const [conditionNote, setConditionNote] = useState("");
@@ -183,6 +187,47 @@ export function ReturnVerificationSheet({
             </p>
           </div>
         </div>
+
+        {(pickupProof || returnProof) && (
+          <div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {([
+              ["Pickup", pickupProof],
+              ["Return", returnProof],
+            ] as const).map(([label, proof]) => (
+              <div key={label} className="rounded-[16px] border border-[#E5E7EB] p-3">
+                <p className="text-xs font-bold uppercase tracking-wider text-[#64748B] mb-2">{label}</p>
+                {proof?.photos ? (
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {(["front", "back", "left", "right"] as const).map((angle) =>
+                      proof.photos[angle] ? (
+                        <img
+                          key={angle}
+                          src={proof.photos[angle]}
+                          alt={`${label} ${angle}`}
+                          className="h-16 w-full rounded-[8px] object-cover"
+                        />
+                      ) : null
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-xs text-[#64748B]">Proof not provided.</p>
+                )}
+                {proof && (
+                  <p className="mt-2 text-[11px] text-[#64748B]">
+                    Fuel: {proof.fuelLevel} · Odometer: {Number(proof.odometerKm).toLocaleString("en-PK")} km
+                  </p>
+                )}
+              </div>
+            ))}
+            </div>
+            {pickupProof && returnProof && (
+              <p className="mt-2 rounded-[12px] bg-[#F6F5F2] px-3 py-2 text-xs font-semibold text-[#64748B]">
+                Distance: {Math.max(0, Number(returnProof.odometerKm) - Number(pickupProof.odometerKm)).toLocaleString("en-PK")} km
+              </p>
+            )}
+          </div>
+        )}
 
         {/* Two Big Choice Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

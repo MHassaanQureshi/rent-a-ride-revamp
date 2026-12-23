@@ -1,6 +1,9 @@
 import Vehicle from "@/models/vehicle";
 import bookings from "@/models/booking";
+import User from "@/models/user";
+import { getProviderExpiredDocuments, getVehicleExpiredDocuments } from "@/lib/documentExpiry";
 import { NextResponse } from "next/server";
+import { MARKETPLACE_CONFIG } from "@/lib/marketplaceConfig";
 import { connectDataBase } from "./db";
 import { apiError, isValidObjectId } from "./api";
 import {
@@ -24,10 +27,11 @@ export async function queryVehicles(searchParams: URLSearchParams) {
   const sortParam = searchParams.get("sort")?.trim();
   const fromParam = searchParams.get("from")?.trim();
   const toParam = searchParams.get("to")?.trim();
+  const driveMode = searchParams.get("driveMode")?.trim();
   const page = Math.max(1, Number(searchParams.get("page") || 1) || 1);
   const limit = Math.min(100, Math.max(1, Number(searchParams.get("limit") || 50) || 50));
 
-  const filter: Record<string, unknown> = {};
+  const filter: Record<string, unknown> = { isSuspended: { $ne: true } };
 
   if (vehicletype && vehicletype !== "all" && ["car", "bike", "pickup"].includes(vehicletype)) {
     filter.Vehicletype = vehicletype;
@@ -74,6 +78,18 @@ export async function queryVehicles(searchParams: URLSearchParams) {
     ];
   }
 
+  if (driveMode === "self_drive") {
+    filter.$and = [
+      ...(Array.isArray(filter.$and) ? filter.$and : []),
+      { $or: [{ driverMode: "self_drive" }, { driverMode: "both" }] },
+    ];
+  } else if (driveMode === "with_driver") {
+    filter.$and = [
+      ...(Array.isArray(filter.$and) ? filter.$and : []),
+      { $or: [{ driverMode: "with_driver" }, { driverMode: "both" }] },
+    ];
+  }
+
   const fromDate = parseDateOnly(fromParam);
   const toDate = parseDateOnly(toParam);
   if (fromDate && toDate && toDate >= fromDate) {
@@ -90,19 +106,49 @@ export async function queryVehicles(searchParams: URLSearchParams) {
     if (blockedIds.length > 0) {
       filter._id = { $nin: blockedIds };
     }
+    const dates: string[] = [];
+    const cursor = new Date(fromDate);
+    while (cursor <= toDate) {
+      dates.push(`${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, "0")}-${String(cursor.getDate()).padStart(2, "0")}`);
+      cursor.setDate(cursor.getDate() + 1);
+    }
+    if (dates.length) {
+      filter.blockedDates = { $nin: dates };
+    }
     filter.availability = { $ne: "No" };
   }
 
-  let sortOption: Record<string, 1 | -1> = { createdAt: -1 };
+  let sortOption: Record<string, 1 | -1> = { featured: -1, createdAt: -1 };
   if (sortParam === "price_asc") sortOption = { price: 1 };
   else if (sortParam === "price_desc") sortOption = { price: -1 };
   else if (sortParam === "newest") sortOption = { createdAt: -1 };
 
-  return Vehicle.find(filter)
+  const candidates = await Vehicle.find(filter)
     .sort(sortOption)
     .skip((page - 1) * limit)
-    .limit(limit)
+    .limit(limit * 3)
     .lean();
+
+  const providerIds = Array.from(
+    new Set(candidates.map((vehicle: any) => vehicle.provider_id?.toString()).filter(Boolean))
+  );
+  const providers = providerIds.length
+    ? await User.find({ _id: { $in: providerIds } })
+        .select("verificationDocs suspended")
+        .lean<any>()
+    : [];
+  const providerMap = new Map(providers.map((provider: any) => [provider._id.toString(), provider]));
+
+  return candidates
+    .filter((vehicle: any) => {
+      if (vehicle.isSuspended) return false;
+      if (getVehicleExpiredDocuments(vehicle).length) return false;
+      const provider = providerMap.get(vehicle.provider_id?.toString());
+      if (provider?.suspended) return false;
+      if (getProviderExpiredDocuments(provider).length) return false;
+      return true;
+    })
+    .slice(0, limit);
 }
 
 export interface BookingLike {
@@ -165,6 +211,12 @@ export async function syncOverdueAndEnrich<T extends BookingLike>(docs: T[]) {
       s === BOOKING_STATUSES.OVERDUE || doc.overdueAt || doc.overdueFlaggedAt
         ? computeOverdueDays(due, doc.returnedAt, now)
         : 0;
+    const lateFeePreview =
+      s === BOOKING_STATUSES.OVERDUE &&
+      MARKETPLACE_CONFIG.lateFeePerDay !== null &&
+      overdueDays > 0
+        ? MARKETPLACE_CONFIG.lateFeePerDay * overdueDays
+        : undefined;
 
     return {
       ...doc,
@@ -173,6 +225,7 @@ export async function syncOverdueAndEnrich<T extends BookingLike>(docs: T[]) {
       overdueAt: doc.overdueAt ?? doc.overdueFlaggedAt,
       remainingBalanceStatus: doc.remainingBalanceStatus || "due",
       overdueDays,
+      lateFeePreview,
     };
   });
 }
@@ -217,7 +270,7 @@ export async function flagAllOverdueBookings() {
 
 export async function loadBookingWithAccess(
   id: string,
-  sessionUser: { id: string; role: "user" | "provider" }
+  sessionUser: { id: string; role: "user" | "provider" | "admin" | "superadmin" }
 ) {
   if (!isValidObjectId(id)) {
     return {
@@ -280,7 +333,7 @@ export async function loadBookingWithAccess(
 export async function updateBookingStatus(
   id: string,
   requestedStatus: string,
-  sessionUser: { id: string; role: "user" | "provider" }
+  sessionUser: { id: string; role: "user" | "provider" | "admin" | "superadmin" }
 ) {
   const { doc: existingBooking, isRenter, isProviderOwner, response } = await loadBookingWithAccess(
     id,

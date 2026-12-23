@@ -6,6 +6,7 @@ import { NON_BLOCKING_STATUSES } from "@/lib/constants";
 import User from "@/models/user";
 import Vehicle from "@/models/vehicle";
 import bookings from "@/models/booking";
+import { getProviderExpiredDocuments, getVehicleExpiredDocuments } from "@/lib/documentExpiry";
 
 interface VehicleDoc {
   _id: string;
@@ -22,6 +23,12 @@ interface VehicleDoc {
   toavailabilityDate: string;
   availability: string;
   provider_id: string;
+  docVerificationStatus?: string;
+  cancellationPolicy?: "flexible" | "moderate" | "strict";
+  featured?: boolean;
+  isSuspended?: boolean;
+  suspendedReason?: string;
+  registrationDocs?: any[];
 }
 
 function StateCard({
@@ -69,6 +76,7 @@ export default async function VehiclePage({
 
   let car: VehicleDoc | null = null;
   let providerName = "Unknown";
+  let providerVerificationStatus = "unverified";
   let bookedRanges: { startDate: string; endDate: string }[] = [];
   let dbFailed = false;
 
@@ -78,7 +86,7 @@ export default async function VehiclePage({
     if (vehicle) {
       car = JSON.parse(JSON.stringify(vehicle)) as VehicleDoc;
       const [provider, activeBookings] = await Promise.all([
-        User.findById(vehicle.provider_id).select("name").lean<{ name?: string } | null>(),
+        User.findById(vehicle.provider_id).select("name verificationStatus verificationDocs suspended").lean<{ name?: string; verificationStatus?: string; verificationDocs?: any; suspended?: boolean } | null>(),
         bookings
           .find({
             Vehicle_id: id,
@@ -88,6 +96,15 @@ export default async function VehiclePage({
           .lean(),
       ]);
       providerName = provider?.name || "Unknown";
+      providerVerificationStatus = provider?.verificationStatus || "unverified";
+      if (
+        vehicle.isSuspended ||
+        getVehicleExpiredDocuments(vehicle).length ||
+        provider?.suspended ||
+        getProviderExpiredDocuments(provider).length
+      ) {
+        car = null;
+      }
       bookedRanges = activeBookings.map((b) => ({
         startDate: new Date(b.startDate).toISOString(),
         endDate: new Date(b.endDate).toISOString(),
@@ -118,5 +135,12 @@ export default async function VehiclePage({
     );
   }
 
-  return <CarCard vehicle={car} providername={providerName} bookedRanges={bookedRanges} />;
+  return (
+    <CarCard
+      vehicle={car}
+      providername={providerName}
+      providerVerificationStatus={providerVerificationStatus}
+      bookedRanges={bookedRanges}
+    />
+  );
 }

@@ -4,6 +4,8 @@ import { connectDataBase } from "@/lib/db";
 import Vehicle from "@/models/vehicle";
 import HeroShowcase, { FeaturedVehicle } from "./components/motion/HeroShowcase";
 import HomeSections, { HomeVehicle } from "./components/HomeSections";
+import User from "@/models/user";
+import { getProviderExpiredDocuments, getVehicleExpiredDocuments } from "@/lib/documentExpiry";
 
 export const dynamic = "force-dynamic";
 
@@ -13,9 +15,12 @@ export default async function Home() {
 
   try {
     await connectDataBase();
-    const docs = await Vehicle.find({ availability: { $ne: "No" } })
-      .sort({ createdAt: -1 })
-      .select("name model fuel_type Vehicletype city price image")
+    const docs = await Vehicle.find({
+      availability: { $ne: "No" },
+      isSuspended: { $ne: true },
+    })
+      .sort({ featured: -1, createdAt: -1 })
+      .select("name model fuel_type Vehicletype city price image docVerificationStatus provider_id registrationDocs isSuspended")
       .lean<Array<{
         _id: { toString(): string };
         name: string;
@@ -25,9 +30,26 @@ export default async function Home() {
         city?: string;
         price: number;
         image?: string[];
+        docVerificationStatus?: string;
+        provider_id: { toString(): string };
+        registrationDocs?: any[];
+        isSuspended?: boolean;
       }>>();
 
-    vehicles = docs.slice(0, 18).map((vehicle) => ({
+    const providerIds = Array.from(new Set(docs.map((vehicle) => vehicle.provider_id?.toString()).filter(Boolean)));
+    const providers = providerIds.length
+      ? await User.find({ _id: { $in: providerIds } }).select("verificationDocs suspended").lean<any>()
+      : [];
+    const providerMap = new Map(providers.map((provider: any) => [provider._id.toString(), provider]));
+
+    vehicles = docs
+      .filter((vehicle) => {
+        if (vehicle.isSuspended || getVehicleExpiredDocuments(vehicle).length) return false;
+        const provider = providerMap.get(vehicle.provider_id?.toString());
+        return !provider?.suspended && !getProviderExpiredDocuments(provider).length;
+      })
+      .slice(0, 18)
+      .map((vehicle) => ({
       _id: vehicle._id.toString(),
       name: vehicle.name,
       model: vehicle.model,
@@ -36,6 +58,7 @@ export default async function Home() {
       city: vehicle.city || "",
       price: Number(vehicle.price || 0),
       image: Array.isArray(vehicle.image) ? vehicle.image : [],
+      docVerificationStatus: vehicle.docVerificationStatus || "unverified",
     }));
   } catch {
     vehicles = [];

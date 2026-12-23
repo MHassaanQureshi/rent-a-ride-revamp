@@ -10,6 +10,9 @@ import {
   rangesOverlap,
 } from "@/lib/constants";
 import { isValidObjectId } from "@/lib/api";
+import { MARKETPLACE_CONFIG } from "@/lib/marketplaceConfig";
+import User from "@/models/user";
+import { getProviderExpiredDocuments, getVehicleExpiredDocuments } from "@/lib/documentExpiry";
 
 export interface AvailableVehicleResult {
   id: string;
@@ -43,6 +46,7 @@ export async function findAvailableVehicles({
   maxPricePerDay,
   query,
   nameQuery,
+  driveMode,
 }: {
   type?: string;
   city?: string;
@@ -51,6 +55,7 @@ export async function findAvailableVehicles({
   maxPricePerDay?: number;
   query?: string;
   nameQuery?: string;
+  driveMode?: "self_drive" | "with_driver";
 }) {
   await connectDataBase();
   const start = startDate ? parseStrictDate(startDate) : null;
@@ -61,8 +66,17 @@ export async function findAvailableVehicles({
   const today = parseDateOnly(new Date());
   if (start && today && start < today) throw new Error("INVALID_DATES");
 
-  const filter: Record<string, unknown> = { availability: { $ne: "No" } };
+  const filter: Record<string, unknown> = {
+    availability: { $ne: "No" },
+    isSuspended: { $ne: true },
+  };
   if (type) filter.Vehicletype = type.toLowerCase();
+  if (driveMode === "with_driver") {
+    filter.$and = [
+      ...(Array.isArray(filter.$and) ? filter.$and : []),
+      { $or: [{ driverMode: "with_driver" }, { driverMode: "both" }] },
+    ];
+  }
   if (city) filter.city = { $regex: `^${city.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, $options: "i" };
   if (typeof maxPricePerDay === "number" && Number.isFinite(maxPricePerDay)) {
     filter.price = { $lte: maxPricePerDay };
@@ -91,7 +105,20 @@ export async function findAvailableVehicles({
   const candidates: AvailableVehicleResult[] = [];
 
   for (const vehicle of docs as Array<any>) {
+    if (vehicle.isSuspended || getVehicleExpiredDocuments(vehicle).length) continue;
+    const provider = await User.findById(vehicle.provider_id)
+      .select("suspended verificationDocs")
+      .lean<any>();
+    if (provider?.suspended || getProviderExpiredDocuments(provider).length) continue;
     if (start && end) {
+      let cursor = new Date(start);
+      let blocked = false;
+      while (cursor <= end) {
+        const date = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, "0")}-${String(cursor.getDate()).padStart(2, "0")}`;
+        if (Array.isArray(vehicle.blockedDates) && vehicle.blockedDates.includes(date)) blocked = true;
+        cursor.setDate(cursor.getDate() + 1);
+      }
+      if (blocked) continue;
       const availFrom = parseDateOnly(vehicle.fromavailabilityDate);
       const availTo = parseDateOnly(vehicle.toavailabilityDate);
       if (availFrom && start < availFrom) continue;
@@ -101,6 +128,11 @@ export async function findAvailableVehicles({
 
     const days = start && end ? computeRentalDays(start, end) : 1;
     const pricePerDay = Number(vehicle.price || 0);
+    const driverFeePerDay =
+      driveMode === "with_driver"
+        ? Number(vehicle.driverFeePerDay || 0)
+        : 0;
+    const total = days * pricePerDay + (driveMode === "with_driver" ? days * driverFeePerDay : 0);
     candidates.push({
       id: vehicle._id.toString(),
       name: vehicle.name,
@@ -108,7 +140,7 @@ export async function findAvailableVehicles({
       city: vehicle.city || "",
       pricePerDay,
       days,
-      total: days * pricePerDay,
+      total,
       image: Array.isArray(vehicle.image) && vehicle.image[0] ? vehicle.image[0] : "",
       detailUrl: `/listing/${vehicle._id.toString()}`,
     });
@@ -130,11 +162,25 @@ export async function prepareBooking(vehicleId: string, startDate: string, endDa
   const vehicle = await Vehicle.findById(vehicleId).lean<any>();
   if (!vehicle) throw new Error("VEHICLE_NOT_FOUND");
   if (vehicle.availability === "No") throw new Error("UNAVAILABLE");
+  if (vehicle.isSuspended) throw new Error("UNAVAILABLE");
+  if (getVehicleExpiredDocuments(vehicle).length) throw new Error("VEHICLE_DOCUMENT_EXPIRED");
+  const provider = await User.findById(vehicle.provider_id)
+    .select("suspended verificationDocs")
+    .lean<any>();
+  if (provider?.suspended || getProviderExpiredDocuments(provider).length) {
+    throw new Error("PROVIDER_DOCUMENT_EXPIRED");
+  }
 
   const availFrom = parseDateOnly(vehicle.fromavailabilityDate);
   const availTo = parseDateOnly(vehicle.toavailabilityDate);
   if (availFrom && start < availFrom) throw new Error("OUTSIDE_WINDOW");
   if (availTo && end > availTo) throw new Error("OUTSIDE_WINDOW");
+  let cursor = new Date(start);
+  while (cursor <= end) {
+    const date = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, "0")}-${String(cursor.getDate()).padStart(2, "0")}`;
+    if (Array.isArray(vehicle.blockedDates) && vehicle.blockedDates.includes(date)) throw new Error("DATE_CONFLICT");
+    cursor.setDate(cursor.getDate() + 1);
+  }
 
   const existing = await bookings.find({
     Vehicle_id: vehicle._id,
@@ -179,6 +225,7 @@ export async function createBookingForUser({
   endDate,
   paymentmethod,
   confirmationId,
+  driveMode = "self_drive",
 }: {
   userId: string;
   userName: string;
@@ -190,6 +237,7 @@ export async function createBookingForUser({
   endDate: string;
   paymentmethod: "Bank Transfer" | "Online Transfer";
   confirmationId?: string;
+  driveMode?: "self_drive" | "with_driver";
 }) {
   await connectDataBase();
   if (confirmationId) {
@@ -215,6 +263,24 @@ export async function createBookingForUser({
   if (vehicle.provider_id.toString() === userId) throw new Error("OWN_VEHICLE");
 
   const prepared = await prepareBooking(vehicleId, startDate, endDate);
+  const withDriver =
+    driveMode === "with_driver" &&
+    (vehicle.driverMode === "with_driver" || vehicle.driverMode === "both");
+  const effectiveDriveMode = withDriver ? "with_driver" : "self_drive";
+  const driverFeeTotal = withDriver
+    ? prepared.days * Number(vehicle.driverFeePerDay || 0)
+    : 0;
+  const totalprice = prepared.total + driverFeeTotal;
+  const platformFee =
+    MARKETPLACE_CONFIG.platformFeePercent === null
+      ? undefined
+      : Math.round(totalprice * MARKETPLACE_CONFIG.platformFeePercent / 100 * 100) / 100;
+  const securityDeposit =
+    typeof vehicle.securityDeposit === "number"
+      ? vehicle.securityDeposit
+      : MARKETPLACE_CONFIG.defaultSecurityDeposit ?? undefined;
+  const totalToPay =
+    Math.round((totalprice + (platformFee || 0) + (securityDeposit || 0)) * 100) / 100;
   const start = parseDateOnly(startDate);
   const end = parseDateOnly(endDate);
   if (!start || !end) throw new Error("INVALID_DATES");
@@ -235,7 +301,17 @@ export async function createBookingForUser({
       endDate: end,
       days: prepared.days,
       dailyRate: prepared.vehicle.pricePerDay,
-      totalprice: prepared.total,
+      totalprice: totalprice,
+      driveMode: effectiveDriveMode,
+      driverFeeTotal,
+      cancellationPolicySnapshot: vehicle.cancellationPolicy || "moderate",
+      priceBreakdown: {
+        rentalAmount: prepared.vehicle.pricePerDay * prepared.days,
+        driverFeeTotal,
+        platformFee,
+        securityDeposit,
+        totalToPay,
+      },
       paymentmethod,
       Delivery_status: BOOKING_STATUSES.WAITING_CONFIRMATION,
       ...(confirmationId ? { agentConfirmationId: confirmationId } : {}),
@@ -274,6 +350,6 @@ export async function createBookingForUser({
     vehicleName: vehicle.name,
     startDate,
     endDate,
-    total: prepared.total,
+    total: totalprice,
   };
 }

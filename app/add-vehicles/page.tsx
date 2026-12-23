@@ -4,12 +4,39 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import AddVehicle from "../components/AddVehicle";
 import { ArrowRight } from "lucide-react";
+import { connectDataBase } from "@/lib/db";
+import User from "@/models/user";
 
 export default async function AddVehiclesPage() {
   const session = await getServerSession(authOptions);
 
   if (session?.user?.role === "provider") {
-    return <AddVehicle />;
+    await connectDataBase();
+    const provider = await User.findById(session.user.id)
+      .select("providerApprovalStatus")
+      .lean<{ providerApprovalStatus?: "pending" | "approved" | "rejected" | "unapproved" } | null>();
+    const status = provider?.providerApprovalStatus;
+    if (!status || status === "approved") {
+      return <AddVehicle />;
+    }
+    return (
+      <div className="min-h-[85vh] bg-[#F6F5F2] text-[#14171A] pt-28 pb-20 px-4 flex items-center justify-center">
+        <div className="max-w-lg w-full bg-white border border-[#E5E7EB] rounded-[28px] p-10 text-center">
+          <p className="showroom-kicker mb-3">Provider approval</p>
+          <h1 className="showroom-h3 mb-4">
+            {status === "rejected" ? "Your provider application was rejected" : "Waiting for Super Admin approval"}
+          </h1>
+          <p className="text-sm text-[#64748B] mb-6">
+            {status === "rejected"
+              ? "Update your documents and wait for the Super Admin to review your application."
+              : "Complete your identity and vehicle documents in Profile. You can list vehicles after approval."}
+          </p>
+          <Link href="/profile" className="min-h-[48px] px-7 bg-[#0F3D2E] text-white rounded-full font-bold text-sm inline-flex items-center justify-center">
+            Go to Profile
+          </Link>
+        </div>
+      </div>
+    );
   }
 
   return (

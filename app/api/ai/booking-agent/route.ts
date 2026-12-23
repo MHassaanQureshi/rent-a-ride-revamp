@@ -18,6 +18,7 @@ type SearchArguments = {
   endDate?: string;
   maxPricePerDay?: number;
   nameQuery?: string;
+  driveMode?: "self_drive" | "with_driver";
 };
 
 async function getRenterContact(userId?: string) {
@@ -45,6 +46,7 @@ const GEMINI_TOOLS = [{
           endDate: { type: "STRING", description: "Return date in YYYY-MM-DD format." },
           maxPricePerDay: { type: "NUMBER", description: "Maximum daily budget in PKR, if specified." },
           nameQuery: { type: "STRING", description: "Vehicle name/model requested, if any." },
+          driveMode: { type: "STRING", enum: ["self_drive", "with_driver"], description: "Driving mode requested, if any." },
         },
       },
     },
@@ -194,7 +196,7 @@ export async function POST(request: NextRequest) {
     }
 
     const raw = await request.json().catch(() => null) as
-      | { messages?: AgentMessage[]; pendingPick?: { vehicleId: string; startDate: string; endDate: string }; confirmed?: boolean; confirmToken?: string; paymentmethod?: "Bank Transfer" | "Online Transfer"; termsAccepted?: boolean; phone?: string; address?: string }
+      | { messages?: AgentMessage[]; pendingPick?: { vehicleId: string; startDate: string; endDate: string; driveMode?: "self_drive" | "with_driver" }; confirmed?: boolean; confirmToken?: string; paymentmethod?: "Bank Transfer" | "Online Transfer"; termsAccepted?: boolean; phone?: string; address?: string; driveMode?: "self_drive" | "with_driver" }
       | null;
     if (!raw) return apiError("INVALID_BODY", "Invalid request body.", 400);
 
@@ -238,6 +240,7 @@ export async function POST(request: NextRequest) {
           endDate: payload.endDate,
           paymentmethod: raw.paymentmethod || "Bank Transfer",
           confirmationId: payload.confirmationId,
+          driveMode: raw.driveMode,
         });
         return NextResponse.json({
           text: "Booking confirmed.",
@@ -331,6 +334,7 @@ export async function POST(request: NextRequest) {
               endDate: searchArgs.endDate,
               maxPricePerDay: searchArgs.maxPricePerDay,
               nameQuery: typeof searchArgs.nameQuery === "string" ? searchArgs.nameQuery.slice(0, 80) : undefined,
+              driveMode: searchArgs.driveMode,
             });
             cards = {
               type: "vehicles",

@@ -1,5 +1,18 @@
 import mongoose from "mongoose";
 
+const DocumentRecordSchema = new mongoose.Schema(
+  {
+    url: { type: String, default: "" },
+    expiryDate: { type: Date },
+    status: {
+      type: String,
+      enum: ["valid", "pending_review", "expired", "rejected"],
+      default: "pending_review",
+    },
+  },
+  { _id: false }
+);
+
 const VehicleSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true },
@@ -19,6 +32,36 @@ const VehicleSchema = new mongoose.Schema(
     bookedfromDate: { type: String, default: "" },
     bookedtillDate: { type: String, default: "" },
     provider_id: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+    docVerificationStatus: {
+      type: String,
+      enum: ["unverified", "pending_review", "verified", "rejected"],
+      default: "unverified",
+    },
+    registrationDocs: { type: [mongoose.Schema.Types.Mixed], default: [] },
+    docVerificationReviewedAt: { type: Date },
+    docVerificationNote: { type: String, trim: true, default: "" },
+    driverMode: {
+      type: String,
+      enum: ["self_drive", "with_driver", "both"],
+      default: "self_drive",
+    },
+    driverFeePerDay: { type: Number, min: 0, default: 0 },
+    blockedDates: { type: [String], default: [] },
+    bookingMode: {
+      type: String,
+      enum: ["instant_book", "request_to_approve"],
+      default: "request_to_approve",
+    },
+    cancellationPolicy: {
+      type: String,
+      enum: ["flexible", "moderate", "strict"],
+      default: "moderate",
+    },
+    securityDeposit: { type: Number, min: 0 },
+    featured: { type: Boolean, default: false },
+    isSuspended: { type: Boolean, default: false },
+    suspendedReason: { type: String, trim: true, default: "" },
+    suspendedAt: { type: Date },
   },
   { timestamps: true }
 );

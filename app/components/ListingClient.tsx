@@ -42,6 +42,7 @@ export default function ListingClient() {
   const [maxPrice, setMaxPrice] = useState(searchParams.get("maxprice") || "");
   const [fromDate, setFromDate] = useState(searchParams.get("from") || "");
   const [toDate, setToDate] = useState(searchParams.get("to") || "");
+  const [driveMode, setDriveMode] = useState(searchParams.get("driveMode") || "any");
 
   const activeFilterCount = useMemo(() => {
     let count = 0;
@@ -53,6 +54,7 @@ export default function ListingClient() {
     if (maxPrice.trim()) count += 1;
     if (fromDate || toDate) count += 1;
     if (sortBy !== "newest") count += 1;
+    if (driveMode !== "any") count += 1;
     return count;
   }, [selectedVehicleType, selectedFuelType, selectedCity, searchQuery, minPrice, maxPrice, fromDate, toDate, sortBy]);
 
@@ -77,8 +79,9 @@ export default function ListingClient() {
     }
     if (fromDate) params.set("from", fromDate);
     if (toDate) params.set("to", toDate);
+    if (driveMode !== "any") params.set("driveMode", driveMode);
     return params;
-  }, [selectedVehicleType, selectedFuelType, selectedCity, searchQuery, sortBy, minPrice, maxPrice, fromDate, toDate, toBase]);
+  }, [selectedVehicleType, selectedFuelType, selectedCity, searchQuery, sortBy, minPrice, maxPrice, fromDate, toDate, driveMode, toBase]);
 
   const fetchVehicles = useCallback(
     async (params: URLSearchParams) => {
@@ -118,7 +121,7 @@ export default function ListingClient() {
     }, 120);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedVehicleType, selectedFuelType, selectedCity, searchQuery, sortBy, minPrice, maxPrice, fromDate, toDate]);
+  }, [selectedVehicleType, selectedFuelType, selectedCity, searchQuery, sortBy, minPrice, maxPrice, fromDate, toDate, driveMode]);
 
   const clearFilters = () => {
     setSelectedVehicleType("all");
@@ -130,6 +133,7 @@ export default function ListingClient() {
     setMaxPrice("");
     setFromDate("");
     setToDate("");
+    setDriveMode("any");
   };
 
   const chipBtn = (label: string, active: boolean, onClick: () => void) => (
@@ -354,6 +358,15 @@ export default function ListingClient() {
               {CITIES.filter((c) => c !== "all").map((c) =>
                 chipBtn(c, selectedCity === c, () => setSelectedCity(c))
               )}
+            </div>
+          </div>
+
+          <div>
+            <p className="showroom-kicker mb-2.5">Drive Mode</p>
+            <div className="flex flex-wrap gap-2">
+              {chipBtn("Any", driveMode === "any", () => setDriveMode("any"))}
+              {chipBtn("Self-Drive", driveMode === "self_drive", () => setDriveMode("self_drive"))}
+              {chipBtn("With Driver", driveMode === "with_driver", () => setDriveMode("with_driver"))}
             </div>
           </div>
 

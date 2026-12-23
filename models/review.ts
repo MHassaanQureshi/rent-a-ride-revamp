@@ -8,11 +8,18 @@ const ReviewSchema = new mongoose.Schema(
     name: { type: String, trim: true },
     rating: { type: Number, min: 1, max: 5 },
     review: { type: String, trim: true, maxlength: 1000 },
+    direction: {
+      type: String,
+      enum: ["renter_to_vehicle", "provider_to_renter"],
+      default: "renter_to_vehicle",
+    },
+    targetUser_id: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
   },
   { timestamps: true }
 );
 
 ReviewSchema.index({ Vehicle_id: 1, createdAt: -1 });
 ReviewSchema.index({ booking_id: 1, user_id: 1 });
+ReviewSchema.index({ booking_id: 1, direction: 1 }, { unique: true });
 
 export default mongoose.models.Review || mongoose.model("Review", ReviewSchema);

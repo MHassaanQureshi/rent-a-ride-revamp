@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import { signIn, signOut, useSession } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -19,6 +19,14 @@ function LoginFormInner() {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!session) return;
+    const safeTarget = callbackUrl.startsWith("/") ? callbackUrl : "/listing";
+    if (safeTarget !== "/auth/login") {
+      router.replace(safeTarget);
+    }
+  }, [session, callbackUrl, router]);
 
   if (session) {
     return (

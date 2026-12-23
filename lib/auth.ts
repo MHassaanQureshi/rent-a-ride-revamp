@@ -24,10 +24,58 @@ export const authOptions: NextAuthOptions = {
         }
 
         const email = credentials.email.trim().toLowerCase();
+        const superAdminEmail = (
+          process.env.SUPERADMIN_EMAIL ||
+          (process.env.ADMIN_EMAILS || "").split(",")[0] ||
+          ""
+        ).trim().toLowerCase();
+        const superAdminPassword =
+          process.env.SUPERADMIN_PASSWORD ||
+          process.env.SUPER_ADMIN_PASSWORD ||
+          "";
+
+        if (superAdminEmail && email === superAdminEmail) {
+          if (!superAdminPassword) {
+            throw new Error("Super Admin password is not configured.");
+          }
+          if (credentials.password !== superAdminPassword) {
+            throw new Error("Invalid email or password");
+          }
+
+          await connectDataBase();
+          let superAdmin = await User.findOne({ email }).select("+password");
+          if (!superAdmin) {
+            superAdmin = await User.create({
+              name: "Super Admin",
+              email,
+              role: "superadmin",
+              password: await bcrypt.hash(superAdminPassword, 12),
+              address: "",
+            });
+          } else {
+            const roleChanged = superAdmin.role !== "superadmin";
+            superAdmin.role = "superadmin";
+            superAdmin.suspended = false;
+            if (roleChanged) {
+              await superAdmin.save();
+            }
+          }
+
+          return {
+            id: superAdmin._id.toString(),
+            name: superAdmin.name || "Super Admin",
+            email: superAdmin.email,
+            role: "superadmin",
+          };
+        }
+
         const user = await User.findOne({ email }).select("+password");
 
         if (!user || !user.password) {
           throw new Error("Invalid email or password");
+        }
+        if (user.suspended) {
+          throw new Error("This account has been suspended.");
         }
 
         const isPasswordCorrect = await bcrypt.compare(
@@ -43,7 +91,9 @@ export const authOptions: NextAuthOptions = {
           id: user._id.toString(),
           name: user.name,
           email: user.email,
-          role: user.role === "provider" ? "provider" : "user",
+          role: user.role === "provider" || user.role === "admin"
+            ? user.role
+            : "user",
         };
       },
     }),

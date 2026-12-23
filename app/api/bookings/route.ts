@@ -20,6 +20,9 @@ import {
   rangesOverlap,
 } from "@/lib/constants";
 import { bookingCreateSchema } from "@/lib/validation";
+import { MARKETPLACE_CONFIG } from "@/lib/marketplaceConfig";
+import User from "@/models/user";
+import { getProviderExpiredDocuments, getVehicleExpiredDocuments } from "@/lib/documentExpiry";
 
 export async function GET() {
   return apiError(
@@ -39,6 +42,10 @@ export async function POST(request: NextRequest) {
     if (response || !sessionUser) return response!;
 
     await connectDataBase();
+    const currentUser = await User.findById(sessionUser.id).select("suspended").lean<{ suspended?: boolean } | null>();
+    if (currentUser?.suspended) {
+      return apiError("ACCOUNT_SUSPENDED", "This account is suspended.", 403);
+    }
     const raw = await request.json().catch(() => null);
     if (!raw || typeof raw !== "object") {
       return apiError("INVALID_BODY", "Invalid request body.", 400);
@@ -61,7 +68,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { Vehicle_id, name, phone, address, startDate, endDate, paymentmethod } = parsed.data;
+    const { Vehicle_id, name, phone, address, startDate, endDate, paymentmethod, driveMode } = parsed.data;
     if (!isValidObjectId(Vehicle_id)) {
       return apiError("INVALID_ID", "Invalid vehicle ID.", 400);
     }
@@ -74,10 +81,38 @@ export async function POST(request: NextRequest) {
       fromavailabilityDate?: string;
       toavailabilityDate?: string;
       provider_id: { toString(): string };
+      blockedDates?: string[];
+      bookingMode?: "instant_book" | "request_to_approve";
+      driverMode?: "self_drive" | "with_driver" | "both";
+      driverFeePerDay?: number;
+      cancellationPolicy?: "flexible" | "moderate" | "strict";
+      securityDeposit?: number;
+      isSuspended?: boolean;
+      suspendedReason?: string;
+      registrationDocs?: any[];
     } | null>();
 
     if (!targetVehicle) {
       return apiError("NOT_FOUND", "Vehicle not found.", 404);
+    }
+
+    if (targetVehicle.isSuspended) {
+      return apiError(
+        "VEHICLE_SUSPENDED",
+        targetVehicle.suspendedReason
+          ? `This vehicle is suspended: ${targetVehicle.suspendedReason}`
+          : "This vehicle is currently suspended.",
+        409
+      );
+    }
+    if (getVehicleExpiredDocuments(targetVehicle).length) {
+      return apiError("VEHICLE_DOCUMENT_EXPIRED", "This vehicle is unavailable because its registration documents expired.", 409);
+    }
+    const provider = await User.findById(targetVehicle.provider_id)
+      .select("suspended verificationDocs")
+      .lean<any>();
+    if (provider?.suspended || getProviderExpiredDocuments(provider).length) {
+      return apiError("PROVIDER_DOCUMENT_EXPIRED", "This provider is unavailable because required documents expired or the account is suspended.", 409);
     }
 
     // Prevent booking own vehicle (server-side)
@@ -112,6 +147,15 @@ export async function POST(request: NextRequest) {
       return apiError("INVALID_DATES", "End date must be on or after the start date.", 400, {
         endDate: "End date must be on or after the start date.",
       });
+    }
+
+    const datesCursor = new Date(start);
+    while (datesCursor <= end) {
+      const date = `${datesCursor.getFullYear()}-${String(datesCursor.getMonth() + 1).padStart(2, "0")}-${String(datesCursor.getDate()).padStart(2, "0")}`;
+      if (targetVehicle.blockedDates?.includes(date)) {
+        return apiError("DATE_CONFLICT", "This date is blocked by the vehicle provider.", 409);
+      }
+      datesCursor.setDate(datesCursor.getDate() + 1);
     }
 
     const availFrom = parseDateOnly(targetVehicle.fromavailabilityDate);
@@ -161,8 +205,26 @@ export async function POST(request: NextRequest) {
     // Compute price and days strictly on the server
     const days = computeRentalDays(start, end);
     const dailyRate = Number(targetVehicle.price);
-    const totalprice = Math.round(days * dailyRate * 100) / 100;
+    const allowedDriverMode =
+      driveMode === "with_driver" &&
+      (targetVehicle.driverMode === "with_driver" || targetVehicle.driverMode === "both");
+    const driverFeeTotal = allowedDriverMode
+      ? Math.round(days * Number(targetVehicle.driverFeePerDay || 0) * 100) / 100
+      : 0;
+    const effectiveDriveMode = allowedDriverMode ? "with_driver" : "self_drive";
+    const totalprice = Math.round((days * dailyRate + driverFeeTotal) * 100) / 100;
+    const platformFee =
+      MARKETPLACE_CONFIG.platformFeePercent === null
+        ? undefined
+        : Math.round(totalprice * MARKETPLACE_CONFIG.platformFeePercent / 100 * 100) / 100;
+    const securityDeposit =
+      typeof targetVehicle.securityDeposit === "number"
+        ? targetVehicle.securityDeposit
+        : MARKETPLACE_CONFIG.defaultSecurityDeposit ?? undefined;
+    const totalToPay =
+      Math.round((totalprice + (platformFee || 0) + (securityDeposit || 0)) * 100) / 100;
     const bookingNumber = generateBookingNumber();
+    const instantBook = targetVehicle.bookingMode === "instant_book";
 
     const newBooking = await bookings.create({
       bookingNumber,
@@ -180,7 +242,20 @@ export async function POST(request: NextRequest) {
       dailyRate,
       totalprice,
       paymentmethod,
-      Delivery_status: BOOKING_STATUSES.WAITING_CONFIRMATION,
+      Delivery_status: instantBook
+        ? BOOKING_STATUSES.ACCEPTED_WAITING_DELIVERY
+        : BOOKING_STATUSES.WAITING_CONFIRMATION,
+      driveMode: effectiveDriveMode,
+      driverFeeTotal,
+      requestExpiresAt: instantBook ? undefined : new Date(Date.now() + 24 * 60 * 60 * 1000),
+      cancellationPolicySnapshot: targetVehicle.cancellationPolicy || "moderate",
+      priceBreakdown: {
+        rentalAmount: days * dailyRate,
+        driverFeeTotal,
+        platformFee,
+        securityDeposit,
+        totalToPay,
+      },
     });
 
     // Update legacy single-range fields for backward compatibility only if empty

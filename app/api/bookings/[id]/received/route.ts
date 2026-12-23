@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { apiError, handleApiError } from "@/lib/api";
+import { apiError, formatZodErrors, handleApiError } from "@/lib/api";
 import { requireSession } from "@/lib/authz";
 import { BOOKING_STATUSES, getReturnDueAt, normalizeBookingStatus } from "@/lib/constants";
 import { loadBookingWithAccess } from "@/lib/queries";
+import { proofSchema } from "@/lib/validation";
 
 export async function POST(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
@@ -18,6 +19,11 @@ export async function POST(
 
     if (!isRenter) {
       return apiError("FORBIDDEN", "Only the customer of this booking can confirm vehicle pickup.", 403);
+    }
+
+    const parsed = proofSchema.safeParse(await req.json().catch(() => null));
+    if (!parsed.success) {
+      return apiError("VALIDATION_ERROR", "Pickup photos, fuel level, and odometer are required.", 400, formatZodErrors(parsed.error.issues));
     }
 
     const current = normalizeBookingStatus(doc.Delivery_status);
@@ -36,6 +42,14 @@ export async function POST(
     doc.receivedAt = now;
     doc.returnDueAt = getReturnDueAt(doc.endDate);
     doc.remainingBalanceStatus = doc.remainingBalanceStatus || "due";
+    doc.pickupProof = {
+      photos: parsed.data.photos,
+      fuelLevel: parsed.data.fuelLevel,
+      odometerKm: parsed.data.odometerKm,
+      note: parsed.data.note,
+      at: now,
+      by: "renter",
+    };
     doc.Delivery_status = BOOKING_STATUSES.ACTIVE;
     doc.statusHistory = [
       ...(doc.statusHistory || []),

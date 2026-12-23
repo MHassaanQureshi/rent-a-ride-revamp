@@ -1,5 +1,26 @@
 import mongoose from "mongoose";
 
+const ProofSchema = new mongoose.Schema(
+  {
+    photos: {
+      front: { type: String, default: "" },
+      back: { type: String, default: "" },
+      left: { type: String, default: "" },
+      right: { type: String, default: "" },
+    },
+    fuelLevel: {
+      type: String,
+      enum: ["empty", "quarter", "half", "three_quarter", "full"],
+      required: true,
+    },
+    odometerKm: { type: Number, min: 0, required: true },
+    note: { type: String, trim: true, maxlength: 500, default: "" },
+    at: { type: Date, default: Date.now },
+    by: { type: String, enum: ["renter", "provider"], default: "renter" },
+  },
+  { _id: false }
+);
+
 const IssueFlagSchema = new mongoose.Schema(
   {
     active: { type: Boolean, default: false },
@@ -86,10 +107,39 @@ const bookingsSchema = new mongoose.Schema(
     overdueFlaggedAt: { type: Date },
     returnedAt: { type: Date },
     providerReceivedBackAt: { type: Date },
+    pickupProof: { type: ProofSchema },
+    returnProof: { type: ProofSchema },
     damageCheck: { type: String, enum: ["none", "damage"] },
     damageReport: { type: DamageReportSchema },
     completedAt: { type: Date },
     agentConfirmationId: { type: String, select: false },
+    driveMode: {
+      type: String,
+      enum: ["self_drive", "with_driver"],
+      default: "self_drive",
+    },
+    driverFeeTotal: { type: Number, min: 0, default: 0 },
+    requestExpiresAt: { type: Date },
+    priceBreakdown: {
+      rentalAmount: { type: Number, default: 0 },
+      driverFeeTotal: { type: Number, default: 0 },
+      platformFee: { type: Number },
+      securityDeposit: { type: Number },
+      totalToPay: { type: Number, default: 0 },
+    },
+    paymentState: {
+      type: String,
+      enum: ["unpaid", "held_in_escrow", "released_to_owner", "refunded", "partial_deduction"],
+      default: "unpaid",
+    },
+    cancellationPolicySnapshot: { type: String, enum: ["flexible", "moderate", "strict"] },
+    lateFeePreview: { type: Number, min: 0 },
+    depositDeduction: {
+      amount: { type: Number, min: 0 },
+      reason: { type: String, trim: true, default: "" },
+      decidedBy: { type: String, enum: ["provider", "admin"] },
+      decidedAt: { type: Date },
+    },
     remainingBalanceStatus: { type: String, enum: ["due", "paid"], default: "due" },
     finalPaymentConfirmed: { type: Boolean, default: false },
     lateReturnNote: { type: String, trim: true },

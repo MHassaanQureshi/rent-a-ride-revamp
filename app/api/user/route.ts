@@ -50,7 +50,15 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    const user = await User.create({ name, email, phone, role, password, address });
+    const user = await User.create({
+      name,
+      email,
+      phone,
+      role,
+      password,
+      address,
+      providerApprovalStatus: role === "provider" ? "pending" : "unapproved",
+    });
 
     return NextResponse.json(
       {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
@@ -10,6 +10,7 @@ import { Calendar } from "@/components/ui/calendar";
 import PhotoGallery from "./motion/PhotoGallery";
 import { formatShortDate, parseDateOnly } from "@/lib/constants";
 import { useToast } from "./ToastProvider";
+import VerifiedBadge from "./VerifiedBadge";
 import { useCurrency } from "./CurrencyProvider";
 
 interface BookedRange {
@@ -33,8 +34,12 @@ interface VehicleProp {
     toavailabilityDate: string;
     availability: string;
     provider_id: string;
+    docVerificationStatus?: string;
+    cancellationPolicy?: "flexible" | "moderate" | "strict";
+    featured?: boolean;
   };
   providername: string;
+  providerVerificationStatus?: string;
   bookedRanges?: BookedRange[];
 }
 
@@ -49,13 +54,28 @@ function getInitials(name: string): string {
   );
 }
 
-export default function CarCard({ vehicle, providername, bookedRanges = [] }: VehicleProp) {
+export default function CarCard({
+  vehicle,
+  providername,
+  providerVerificationStatus = "unverified",
+  bookedRanges = [],
+}: VehicleProp) {
   const { data: session } = useSession();
   const router = useRouter();
   const prefersReduced = useReducedMotion();
   const { success: toastSuccess, error: toastError } = useToast();
   const { currency, formatPrice } = useCurrency();
   const [saved, setSaved] = useState(false);
+  const [rating, setRating] = useState<{ average: number; count: number } | null>(null);
+
+  useEffect(() => {
+    fetch(`/api/reviews?vehicleId=${vehicle._id}`)
+      .then((response) => response.ok ? response.json() : null)
+      .then((data) => {
+        if (data) setRating({ average: Number(data.average || 0), count: Number(data.count || 0) });
+      })
+      .catch(() => setRating(null));
+  }, [vehicle._id]);
 
   const images = vehicle.image && vehicle.image.length > 0 ? vehicle.image : [];
   const isOwner = Boolean(session?.user?.id && session.user.id === vehicle.provider_id);
@@ -166,6 +186,11 @@ export default function CarCard({ vehicle, providername, bookedRanges = [] }: Ve
                     {vehicle.Vehicletype || "Vehicle"}
                     {vehicle.city ? ` · ${vehicle.city}` : ""}
                   </span>
+                  {vehicle.featured && (
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#F97316] text-white text-xs font-bold">
+                      Featured
+                    </span>
+                  )}
                   {isPaused ? (
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#FEE2E2] text-[#DC2626] text-xs font-semibold">
                       <span className="w-1.5 h-1.5 rounded-full bg-[#DC2626]" />
@@ -180,9 +205,22 @@ export default function CarCard({ vehicle, providername, bookedRanges = [] }: Ve
                 </div>
                 <h1 className="font-display text-[28px] sm:text-[34px] lg:text-[42px] text-[#14171A] leading-tight capitalize">
                   {vehicle.name}
+                  <span className="ml-2 align-middle">
+                    <VerifiedBadge status={vehicle.docVerificationStatus} />
+                  </span>
                 </h1>
                 <p className="text-sm sm:text-base text-[#64748B] mt-1">
                   Model: <span className="font-semibold text-[#14171A]">{vehicle.model}</span>
+                </p>
+                {vehicle.cancellationPolicy && (
+                  <p className="mt-2 text-xs font-semibold capitalize text-[#64748B]">
+                    Cancellation: {vehicle.cancellationPolicy}
+                  </p>
+                )}
+                <p className="mt-2 text-sm font-semibold text-[#64748B]">
+                  {rating && rating.count >= 1
+                    ? `${rating.average.toFixed(1)} ★ · ${rating.count} real review${rating.count === 1 ? "" : "s"}`
+                    : "New listing"}
                 </p>
               </div>
 
@@ -225,6 +263,9 @@ export default function CarCard({ vehicle, providername, bookedRanges = [] }: Ve
                     <p className="text-xs text-[#64748B]">Listed by</p>
                     <p className="text-sm sm:text-base font-bold text-[#14171A]">
                       {providername}
+                      <span className="ml-2 inline-block align-middle">
+                        <VerifiedBadge status={providerVerificationStatus} compact />
+                      </span>
                     </p>
                   </div>
                 </div>

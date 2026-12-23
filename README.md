@@ -35,6 +35,14 @@ NEXTAUTH_SECRET=your_nextauth_secret
 to get NEXTAUTH_SECRET run command : openssl rand -base64 32
 NEXTAUTH_URL=http://localhost:3000
 
+# Founder / Super Admin access
+ADMIN_EMAILS=
+SUPERADMIN_EMAIL=
+SUPERADMIN_PASSWORD=
+
+# Private admin URL
+# Use /ops-7a9d. Do not link it publicly.
+
 For Shadcn run:
 npx shadcn@latest init
 npx shadcn@latest add calendar

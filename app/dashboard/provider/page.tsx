@@ -13,6 +13,8 @@ import CountUpStat from "@/app/components/motion/CountUpStat";
 import { useToast } from "@/app/components/ToastProvider";
 import { useCurrency } from "@/app/components/CurrencyProvider";
 import { formatShortDate } from "@/lib/constants";
+import OwnerCalendar from "@/app/components/OwnerCalendar";
+import { getProviderExpiredDocuments, getVehicleExpiredDocuments } from "@/lib/documentExpiry";
 
 interface VehicleType {
   _id: string;
@@ -26,6 +28,10 @@ interface VehicleType {
   image: string[];
   fromavailabilityDate: string;
   toavailabilityDate: string;
+  isSuspended?: boolean;
+  suspendedReason?: string;
+  docVerificationStatus?: string;
+  registrationDocs?: any[];
 }
 
 interface ProviderStats {
@@ -46,11 +52,15 @@ export default function ProviderDashboardPage() {
   const [vehicles, setVehicles] = useState<VehicleType[]>([]);
   const [vehiclesLoading, setVehiclesLoading] = useState(true);
   const [stats, setStats] = useState<ProviderStats | null>(null);
+  const [earnings, setEarnings] = useState<{ totalEarned: number; pendingPayouts: number; completedTrips: number } | null>(null);
+  const [providerApprovalStatus, setProviderApprovalStatus] = useState<string>("approved");
+  const [providerExpiredDocs, setProviderExpiredDocs] = useState<string[]>([]);
   const [deleteTarget, setDeleteTarget] = useState<{
     vehicle: VehicleType;
     forceMessage?: string;
   } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [calendarTarget, setCalendarTarget] = useState<VehicleType | null>(null);
 
   useEffect(() => {
     if (status === "unauthenticated") {
@@ -89,12 +99,29 @@ export default function ProviderDashboardPage() {
     }
   }, []);
 
+  const fetchEarnings = useCallback(async () => {
+    try {
+      const res = await fetch("/api/provider/earnings");
+      if (res.ok) setEarnings(await res.json());
+    } catch {
+      setEarnings(null);
+    }
+  }, []);
+
   useEffect(() => {
     if (status === "authenticated" && session?.user?.role === "provider") {
       fetchVehicles();
       fetchStats();
+      fetchEarnings();
+      fetch("/api/user/my")
+        .then((response) => response.ok ? response.json() : null)
+        .then((data) => {
+          if (data?.providerApprovalStatus) setProviderApprovalStatus(data.providerApprovalStatus);
+          setProviderExpiredDocs(getProviderExpiredDocuments(data));
+        })
+        .catch(() => undefined);
     }
-  }, [status, session, fetchVehicles, fetchStats]);
+  }, [status, session, fetchVehicles, fetchStats, fetchEarnings]);
 
   const toggleAvailability = async (v: VehicleType) => {
     const next = v.availability === "No" ? "Yes" : "No";
@@ -192,6 +219,32 @@ export default function ProviderDashboardPage() {
           </aside>
 
           <main className="lg:col-span-9 space-y-12">
+            {providerExpiredDocs.length > 0 && (
+              <div className="rounded-[24px] border border-[#DC2626]/30 bg-[#FEE2E2] p-6">
+                <p className="showroom-kicker mb-1 text-[#991B1B]">Document Expired</p>
+                <h2 className="showroom-h3 text-[#14171A]">Your vehicles are hidden until renewal</h2>
+                <p className="mt-2 text-sm text-[#991B1B]">
+                  Expired: {providerExpiredDocs.join(", ")}. Renew and resubmit these documents for approval.
+                </p>
+                <Link href="/profile" className="mt-4 inline-flex min-h-[44px] items-center rounded-full bg-[#DC2626] px-5 text-sm font-bold text-white">
+                  Upload Renewed Documents
+                </Link>
+              </div>
+            )}
+            {providerApprovalStatus !== "approved" && (
+              <div className="rounded-[24px] border border-[#D97706]/30 bg-[#FEF3C7] p-6">
+                <p className="showroom-kicker mb-1 text-[#92400E]">Provider approval</p>
+                <h2 className="showroom-h3 text-[#14171A]">
+                  {providerApprovalStatus === "rejected" ? "Application rejected" : "Waiting for Super Admin approval"}
+                </h2>
+                <p className="mt-2 text-sm text-[#64748B]">
+                  You can prepare identity documents in Profile, but vehicle listing access opens after approval.
+                </p>
+                <Link href="/profile" className="mt-4 inline-flex min-h-[44px] items-center rounded-full bg-[#0F3D2E] px-5 text-sm font-bold text-white">
+                  Open Profile
+                </Link>
+              </div>
+            )}
             {/* Real Stats Strip from Live DB */}
             {stats && (
               <div className="grid grid-cols-2 sm:grid-cols-5 border border-[#D8D2C4] rounded-[6px] bg-white divide-y sm:divide-y-0 sm:divide-x divide-[#D8D2C4]">
@@ -227,6 +280,24 @@ export default function ProviderDashboardPage() {
                     <CountUpStat value={stats.completedBookings} />
                   </p>
                 </div>
+              </div>
+            )}
+
+            {earnings && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {[
+                  ["Total earned", earnings.totalEarned, earnings.completedTrips === 0 ? "No completed trips yet" : ""],
+                  ["Pending payouts", earnings.pendingPayouts, ""],
+                  ["Completed trips", earnings.completedTrips, ""],
+                ].map(([label, value, empty]) => (
+                  <div key={String(label)} className="rounded-[24px] border border-[#E5E7EB] bg-white p-5">
+                    <p className="showroom-kicker">{label}</p>
+                    <p className="mt-2 font-display text-3xl text-[#0F3D2E]">
+                      {label === "Completed trips" ? String(value) : formatPrice(Number(value))}
+                    </p>
+                    {empty && <p className="mt-1 text-xs text-[#64748B]">{empty}</p>}
+                  </div>
+                ))}
               </div>
             )}
 
@@ -271,6 +342,7 @@ export default function ProviderDashboardPage() {
                 <div className="space-y-4">
                   {vehicles.map((v) => {
                     const active = v.availability !== "No";
+                    const expiredVehicleDocs = getVehicleExpiredDocuments(v);
                     return (
                       <div
                         key={v._id}
@@ -313,6 +385,13 @@ export default function ProviderDashboardPage() {
                         </div>
 
                         <div className="flex flex-wrap gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setCalendarTarget(v)}
+                            className="min-h-[40px] px-3.5 border border-[#0F3D2E] text-[#0F3D2E] rounded-[4px] text-xs font-bold uppercase tracking-wider"
+                          >
+                            Calendar
+                          </button>
                           <Link
                             href={`/editvehicle/${v._id}`}
                             className="min-h-[40px] px-3.5 bg-[#0D0F12] text-[#F4F1EA] hover:bg-[#2A2F36] rounded-[4px] text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5"
@@ -357,6 +436,13 @@ export default function ProviderDashboardPage() {
           </main>
         </div>
       </div>
+
+      <OwnerCalendar
+        open={Boolean(calendarTarget)}
+        vehicleId={calendarTarget?._id || ""}
+        vehicleName={calendarTarget?.name || ""}
+        onClose={() => setCalendarTarget(null)}
+      />
 
       <ConfirmModal
         open={Boolean(deleteTarget)}

@@ -54,6 +54,9 @@ export async function POST(request: NextRequest) {
       image: parsed.data.image,
       images: parsed.data.image,
       provider_id: sessionUser.id,
+      driverMode: parsed.data.driverMode,
+      driverFeePerDay: parsed.data.driverFeePerDay,
+      bookingMode: parsed.data.bookingMode,
     });
 
     return NextResponse.json(

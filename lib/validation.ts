@@ -43,6 +43,23 @@ const allowedImageString = z
   )
   .refine((val) => val.length <= 7_500_000, "Each image must be 5MB or smaller.");
 
+export const futureExpiryDateSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine((value) => {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+    if (!match) return false;
+    const expiry = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+    const today = new Date();
+    const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    return expiry.getTime() > todayStart.getTime();
+  }, "Expiry date must be later than today.");
+
+export const documentUploadSchema = z.object({
+  url: allowedImageString,
+  expiryDate: futureExpiryDateSchema,
+});
+
 export const vehicleCreateSchema = z
   .object({
     name: z.string().trim().min(2, "Vehicle name is required.").max(120),
@@ -60,6 +77,11 @@ export const vehicleCreateSchema = z
     address: z.string().trim().max(250).optional(),
     city: z.string().trim().max(100).optional(),
     image: z.array(allowedImageString).min(1, "Please upload at least 1 vehicle image.").max(10),
+    driverMode: z.enum(["self_drive", "with_driver", "both"]).optional().default("self_drive"),
+    driverFeePerDay: z.coerce.number().min(0).max(1_000_000).optional().default(0),
+    bookingMode: z.enum(["instant_book", "request_to_approve"]).optional().default("request_to_approve"),
+    cancellationPolicy: z.enum(["flexible", "moderate", "strict"]).optional().default("moderate"),
+    securityDeposit: z.coerce.number().min(0).max(10_000_000).optional(),
   })
   .refine(
     (data) => {
@@ -88,6 +110,11 @@ export const vehicleUpdateSchema = z
     address: z.string().trim().max(250).optional(),
     city: z.string().trim().max(100).optional(),
     image: z.array(allowedImageString).min(1).max(10).optional(),
+    driverMode: z.enum(["self_drive", "with_driver", "both"]).optional(),
+    driverFeePerDay: z.coerce.number().min(0).max(1_000_000).optional(),
+    bookingMode: z.enum(["instant_book", "request_to_approve"]).optional(),
+    cancellationPolicy: z.enum(["flexible", "moderate", "strict"]).optional(),
+    securityDeposit: z.coerce.number().min(0).max(10_000_000).optional(),
   })
   .refine(
     (data) => {
@@ -118,6 +145,7 @@ export const bookingCreateSchema = z.object({
   paymentmethod: z.enum(["banktransfer", "online"], {
     message: "Please select a payment method.",
   }),
+  driveMode: z.enum(["self_drive", "with_driver"]).optional().default("self_drive"),
 });
 
 export const slipUploadSchema = z.object({
@@ -172,5 +200,50 @@ export const damageReportSchema = z.object({
 export const clearBookingSchema = z.object({
   conditionNote: z.string().trim().max(500).optional().default(""),
   finalPaymentConfirmed: z.boolean().optional().default(true),
+});
+
+export const verificationUploadSchema = z.object({
+  cnicFront: documentUploadSchema.optional(),
+  cnicBack: documentUploadSchema.optional(),
+  licenseFront: documentUploadSchema.optional(),
+  licenseBack: documentUploadSchema.optional(),
+}).refine(
+  (data) => Boolean(data.cnicFront && data.cnicBack),
+  { message: "CNIC front and back are required.", path: ["cnicFront"] }
+);
+
+export const vehicleDocumentsSchema = z.object({
+  registrationDocs: z.array(documentUploadSchema).min(1, "Upload at least one registration document.").max(6),
+});
+
+const proofPhotosSchema = z.object({
+  front: allowedImageString,
+  back: allowedImageString,
+  left: allowedImageString,
+  right: allowedImageString,
+});
+
+export const proofSchema = z.object({
+  photos: proofPhotosSchema,
+  fuelLevel: z.enum(["empty", "quarter", "half", "three_quarter", "full"]),
+  odometerKm: z.coerce.number().int().min(0).max(10_000_000),
+  note: z.string().trim().max(500).optional().default(""),
+});
+
+export const vehicleSettingsSchema = z.object({
+  driverMode: z.enum(["self_drive", "with_driver", "both"]).optional(),
+  driverFeePerDay: z.coerce.number().min(0).max(1_000_000).optional(),
+  bookingMode: z.enum(["instant_book", "request_to_approve"]).optional(),
+  cancellationPolicy: z.enum(["flexible", "moderate", "strict"]).optional(),
+  securityDeposit: z.coerce.number().min(0).max(10_000_000).optional(),
+});
+
+export const blockedDatesSchema = z.object({
+  dates: z.array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).min(1).max(366),
+  action: z.enum(["block", "unblock"]),
+});
+
+export const bookingMessageSchema = z.object({
+  text: z.string().trim().min(1).max(1000),
 });
 

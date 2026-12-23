@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { apiError, handleApiError } from "@/lib/api";
+import { apiError, formatZodErrors, handleApiError } from "@/lib/api";
 import { requireSession } from "@/lib/authz";
 import { BOOKING_STATUSES, normalizeBookingStatus } from "@/lib/constants";
 import { loadBookingWithAccess } from "@/lib/queries";
+import { proofSchema } from "@/lib/validation";
 
 export async function POST(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
@@ -34,6 +35,21 @@ export async function POST(
     }
 
     const now = new Date();
+    const raw = await req.json().catch(() => null);
+    if (raw && raw.returnProof) {
+      const parsed = proofSchema.safeParse(raw.returnProof);
+      if (!parsed.success) {
+        return apiError("VALIDATION_ERROR", "Return proof is incomplete.", 400, formatZodErrors(parsed.error.issues));
+      }
+      doc.returnProof = {
+        photos: parsed.data.photos,
+        fuelLevel: parsed.data.fuelLevel,
+        odometerKm: parsed.data.odometerKm,
+        note: parsed.data.note,
+        at: now,
+        by: "provider",
+      };
+    }
     doc.providerReceivedBackAt = doc.providerReceivedBackAt || now;
     doc.statusHistory = [
       ...(doc.statusHistory || []),
