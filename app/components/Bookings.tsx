@@ -1,0 +1,492 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { AlertTriangle, Star } from "lucide-react";
+import AddSlip from "./AddDoc";
+import StatusBadge from "./StatusBadge";
+import BookingTimeline from "./BookingTimeline";
+import ConfirmModal from "./ConfirmModal";
+import { ReviewPanel } from "./PostReceivedPanels";
+import { useToast } from "./ToastProvider";
+import { useCurrency } from "./CurrencyProvider";
+import {
+  BOOKING_STATUSES,
+  formatDateTime,
+  formatShortDate,
+  isDeletableBookingStatus,
+  normalizeBookingStatus,
+} from "@/lib/constants";
+import ProofSheet from "./ProofSheet";
+
+interface BookingItem {
+  _id: string;
+  bookingNumber?: string;
+  name: string;
+  email: string;
+  phone: string;
+  address: string;
+  Vehicle_id: string;
+  startDate: string;
+  endDate: string;
+  totalprice: number;
+  paymentmethod: string;
+  Delivery_status: string;
+  vehicle_name: string;
+  hasDocuments?: boolean;
+  receivedAt?: string;
+  returnDueAt?: string;
+  returnedAt?: string;
+  completedAt?: string;
+  remainingBalanceStatus?: "due" | "paid";
+  overdueFlaggedAt?: string;
+  overdueDays?: number;
+  lateReturnNote?: string;
+  escalated?: boolean;
+  conditionNote?: string;
+  issueFlag?: {
+    active?: boolean;
+    reason?: string;
+    flaggedAt?: string;
+    resolvedAt?: string;
+    resolutionNote?: string;
+  };
+  userReview?: { rating: number; review: string } | null;
+}
+
+export default function Bookings() {
+  const { success: toastSuccess, error: toastError } = useToast();
+  const { formatPrice } = useCurrency();
+  const [bookingsList, setBookingsList] = useState<BookingItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const [confirmState, setConfirmState] = useState<{
+    open: boolean;
+    type: "cancel" | "delete";
+    id: string;
+    vehicleName: string;
+  }>({ open: false, type: "cancel", id: "", vehicleName: "" });
+
+  const [reviewTarget, setReviewTarget] = useState<BookingItem | null>(null);
+  const [proofTarget, setProofTarget] = useState<{ booking: BookingItem; mode: "pickup" | "return" } | null>(null);
+
+  const fetchBookings = useCallback(async () => {
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      const res = await fetch("/api/bookings/my");
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        setErrorMsg(data?.error?.message || "Failed to load bookings.");
+        setBookingsList([]);
+        return;
+      }
+      setBookingsList(Array.isArray(data) ? data : []);
+    } catch {
+      setErrorMsg("Unable to load bookings.");
+      setBookingsList([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchBookings();
+  }, [fetchBookings]);
+
+  const callBookingAction = async (
+    id: string,
+    endpoint: string,
+    body?: Record<string, unknown>,
+    successMsg = "Booking updated."
+  ) => {
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/bookings/${id}/${endpoint}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok) {
+        toastSuccess(data?.message || successMsg);
+        fetchBookings();
+      } else {
+        toastError(data?.error?.message || "Booking not updated.");
+      }
+    } catch {
+      toastError("Failed to update booking.");
+    } finally {
+      setBusy(false);
+      setConfirmState((p) => ({ ...p, open: false }));
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/bookings/${id}?as=renter`, {
+        method: "DELETE",
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok) {
+        toastSuccess("Booking deleted from your list.");
+        setBookingsList((prev) => prev.filter((b) => b._id !== id));
+      } else {
+        toastError(data?.error?.message || "Booking not deleted.");
+      }
+    } catch {
+      toastError("Failed to delete booking.");
+    } finally {
+      setBusy(false);
+      setConfirmState((p) => ({ ...p, open: false }));
+    }
+  };
+
+  const handleSubmitReview = async (payload: { rating: number; review: string }) => {
+    if (!reviewTarget) return;
+    setBusy(true);
+    try {
+      const res = await fetch("/api/reviews", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          booking_id: reviewTarget._id,
+          rating: payload.rating,
+          review: payload.review,
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok) {
+        toastSuccess("Review saved!");
+        setReviewTarget(null);
+        fetchBookings();
+      } else {
+        toastError(data?.error?.message || "Could not save review.");
+      }
+    } catch {
+      toastError("Failed to submit review.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section id="bookings" className="scroll-mt-24">
+      <div className="mb-5">
+        <p className="text-xs font-semibold text-[#526072]">Renter History</p>
+        <h2 className="text-lg sm:text-xl font-bold text-[#14171A] mt-1">Your Bookings</h2>
+      </div>
+
+      {loading ? (
+        <div className="space-y-3">
+          {[1, 2].map((n) => (
+            <div key={n} className="h-32 bg-white rounded-[14px] shadow-[0_1px_3px_rgba(20,40,80,0.10)] animate-pulse" />
+          ))}
+        </div>
+      ) : errorMsg ? (
+        <div className="bg-white border border-[#C2412D]/40 rounded-[14px] p-6 text-sm text-[#9A3120]">
+          {errorMsg}
+        </div>
+      ) : bookingsList.length === 0 ? (
+        <div className="bg-white border border-dashed border-[#DDE5EE] rounded-[14px] p-10 text-center">
+          <p className="text-base text-[#526072] mb-4">
+            No bookings found. Start by renting a vehicle!
+          </p>
+          <Link
+            href="/listing"
+            className="min-h-[42px] px-5 bg-[#0F3D2E] text-white rounded-[14px] text-sm font-bold inline-flex items-center"
+          >
+            Browse Vehicles
+          </Link>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {bookingsList.map((booking) => {
+            const norm = normalizeBookingStatus(booking.Delivery_status);
+            const isOverdue = norm === BOOKING_STATUSES.OVERDUE;
+            const isFlagged = norm === BOOKING_STATUSES.FLAGGED_ISSUE;
+            const isActive = norm === BOOKING_STATUSES.ACTIVE;
+            const isReturned = norm === BOOKING_STATUSES.RETURNED;
+            const isCompleted = norm === BOOKING_STATUSES.COMPLETED;
+
+            const isCancelable =
+              norm === BOOKING_STATUSES.WAITING_CONFIRMATION ||
+              norm === BOOKING_STATUSES.WAITING_PAYMENT ||
+              norm === BOOKING_STATUSES.ACCEPTED_WAITING_DELIVERY;
+            const isReceivable =
+              norm === BOOKING_STATUSES.ACCEPTED_WAITING_DELIVERY ||
+              norm === BOOKING_STATUSES.DELIVERED;
+            const isReturnable = isActive || isOverdue;
+            const isDeletable = isDeletableBookingStatus(norm);
+
+            const accentBorder = isOverdue
+              ? "border-l-4 border-l-[#C2412D]"
+              : isFlagged
+              ? "border-l-4 border-l-[#D98A1F]"
+              : isActive
+              ? "border-l-4 border-l-[#1D63D8]"
+              : "";
+
+            return (
+              <div
+                key={booking._id}
+                className={`bg-white border border-[#DDE5EE] ${accentBorder} rounded-[14px] p-5 sm:p-6 space-y-5`}
+              >
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                  <div className="space-y-2">
+                    <h3 className="text-base sm:text-lg font-bold text-[#14171A]">{booking.vehicle_name}</h3>
+                    <StatusBadge
+                      status={norm}
+                      overdueDays={booking.overdueDays}
+                      escalated={booking.escalated}
+                    />
+                    {booking.bookingNumber && (
+                      <p className="text-xs font-mono text-[#526072]">
+                        Ref: {booking.bookingNumber}
+                      </p>
+                    )}
+                  </div>
+                  <div className="sm:text-right">
+                    <p className="text-xs font-semibold text-[#526072]">Total Amount</p>
+                    <p className="text-xl sm:text-2xl font-bold text-[#14171A] leading-none mt-0.5">
+                      {formatPrice(Number(booking.totalprice || 0))}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm ticket-divider pt-4">
+                  <div>
+                    <span className="text-[#526072] block text-xs">Rental Period</span>
+                    <span className="font-semibold text-[#14171A]">
+                      {formatShortDate(booking.startDate)} – {formatShortDate(booking.endDate)}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[#526072] block text-xs">Customer</span>
+                    <span className="font-semibold text-[#14171A]">{booking.name}</span>
+                  </div>
+                  <div>
+                    <span className="text-[#526072] block text-xs">Contact</span>
+                    <span className="font-semibold text-[#14171A]">{booking.phone}</span>
+                  </div>
+                </div>
+
+                {/* Post-Received Details Strip */}
+                {(isActive || isOverdue || isReturned || isFlagged || isCompleted) && (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs bg-[#F1F5F9]/65 border border-[#DDE5EE] rounded-[10px] p-3.5">
+                    <div>
+                      <span className="text-[#526072] block">Picked up</span>
+                      <span className="font-semibold text-[#14171A]">
+                        {formatDateTime(booking.receivedAt)}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[#526072] block">
+                        {booking.returnedAt ? "Returned on" : "Return due"}
+                      </span>
+                      <span className="font-semibold text-[#14171A]">
+                        {booking.returnedAt
+                          ? formatDateTime(booking.returnedAt)
+                          : formatDateTime(booking.returnDueAt || booking.endDate)}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[#526072] block">Remaining 50% balance</span>
+                      <span
+                        className={`font-bold uppercase tracking-wider ${
+                          booking.remainingBalanceStatus === "paid"
+                            ? "text-[#1F7A4D]"
+                            : "text-[#9A3120]"
+                        }`}
+                      >
+                        {booking.remainingBalanceStatus === "paid"
+                          ? "Remaining 50% paid"
+                          : "Remaining 50% due"}
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                {isReturned && (
+                  <p className="text-xs font-semibold text-[#14171A] bg-[#EAF0F7] border border-[#DDE5EE] rounded-[10px] px-3.5 py-2.5">
+                    Waiting for owner clearance.
+                  </p>
+                )}
+
+                {isOverdue && booking.lateReturnNote && (
+                  <div className="flex items-start gap-2 text-xs text-[#9A3120] bg-[#C2412D]/10 border border-[#C2412D]/30 rounded-[10px] px-3.5 py-2.5">
+                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <div>
+                      <strong className="block">Late-return note:</strong>
+                      {booking.lateReturnNote}
+                    </div>
+                  </div>
+                )}
+
+                {isFlagged && (
+                  <div className="flex items-start gap-2 text-xs text-[#7A4B00] bg-[#D98A1F]/15 border border-[#D98A1F]/50 rounded-[10px] px-3.5 py-2.5">
+                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <div>
+                      <strong className="block">On hold — Flagged with Issue:</strong>
+                      {booking.issueFlag?.reason || "Owner is reviewing this return."}
+                    </div>
+                  </div>
+                )}
+
+                {isCompleted && booking.conditionNote && (
+                  <p className="text-xs text-[#526072] bg-[#F1F5F9] border border-[#DDE5EE] rounded-[10px] px-3.5 py-2.5">
+                    <strong className="text-[#14171A]">Owner note:</strong> {booking.conditionNote}
+                  </p>
+                )}
+
+                <div className="ticket-divider pt-4">
+                  <BookingTimeline
+                    status={norm}
+                    hasDocuments={booking.hasDocuments}
+                    overdueFlaggedAt={booking.overdueFlaggedAt}
+                    hadIssue={Boolean(booking.issueFlag?.flaggedAt)}
+                  />
+                </div>
+
+                <div className="ticket-divider pt-4 flex flex-wrap gap-2.5">
+                  {norm === BOOKING_STATUSES.WAITING_PAYMENT && (
+                    <AddSlip
+                      booking_id={booking._id}
+                      Vehicle_id={booking.Vehicle_id}
+                      onUploaded={fetchBookings}
+                    />
+                  )}
+                  {booking.hasDocuments && (
+                    <Link
+                      href={`/dashboard/slipshow/${booking._id}`}
+                      className="min-h-[42px] px-4 py-2 border border-[#C3CEDB] text-[#14171A] hover:bg-[#EAF0F7] rounded-[10px] text-sm font-semibold inline-flex items-center justify-center transition-colors"
+                    >
+                      View Documents
+                    </Link>
+                  )}
+                  {isReceivable && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setProofTarget({ booking, mode: "pickup" })
+                      }
+                      disabled={busy}
+                      className="min-h-[42px] px-4 py-2 bg-[#1F7A4D] hover:bg-[#175C3A] text-white rounded-[10px] text-sm font-semibold transition-colors"
+                    >
+                      Received
+                    </button>
+                  )}
+                  {isReturnable && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setProofTarget({ booking, mode: "return" })
+                      }
+                      disabled={busy}
+                      className="min-h-[42px] px-4 py-2 bg-[#0F3D2E] hover:bg-[#0B2E22] text-white rounded-[10px] text-sm font-semibold transition-colors"
+                    >
+                      Mark as Returned
+                    </button>
+                  )}
+                  {isCompleted && (
+                    <button
+                      type="button"
+                      onClick={() => setReviewTarget(booking)}
+                      className="min-h-[42px] px-4 py-2 border border-[#C3CEDB] text-[#14171A] hover:bg-[#EAF0F7] rounded-[10px] text-sm font-semibold inline-flex items-center gap-1.5 transition-colors"
+                    >
+                      <Star className="w-3.5 h-3.5" />
+                      {booking.userReview ? "Edit review" : "Leave a review"}
+                    </button>
+                  )}
+                  {isCancelable && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setConfirmState({
+                          open: true,
+                          type: "cancel",
+                          id: booking._id,
+                          vehicleName: booking.vehicle_name,
+                        })
+                      }
+                      className="min-h-[42px] px-4 py-2 border border-[#C2412D] text-[#C2412D] hover:bg-[#C2412D] hover:text-white rounded-[10px] text-sm font-semibold transition-colors"
+                    >
+                      Cancel
+                    </button>
+                  )}
+                  {isDeletable && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setConfirmState({
+                          open: true,
+                          type: "delete",
+                          id: booking._id,
+                          vehicleName: booking.vehicle_name,
+                        })
+                      }
+                      className="min-h-[42px] px-4 py-2 bg-[#C2412D] hover:bg-[#A63523] text-white rounded-[10px] text-sm font-semibold transition-colors"
+                    >
+                      Delete
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      <ProofSheet
+        open={Boolean(proofTarget)}
+        mode={proofTarget?.mode || "pickup"}
+        vehicleName={proofTarget?.booking.vehicle_name || ""}
+        loading={busy}
+        onClose={() => setProofTarget(null)}
+        onSubmit={(proof) => {
+          if (!proofTarget) return;
+          callBookingAction(proofTarget.booking._id, proofTarget.mode === "pickup" ? "received" : "returned", { ...proof });
+          setProofTarget(null);
+        }}
+      />
+
+      <ConfirmModal
+        open={confirmState.open}
+        title={
+          confirmState.type === "cancel"
+            ? "Cancel this booking?"
+            : "Remove this booking?"
+        }
+        description={
+          confirmState.type === "cancel"
+            ? `Are you sure you want to cancel your booking for ${confirmState.vehicleName}?`
+            : `This removes ${confirmState.vehicleName} from your booking list.`
+        }
+        confirmLabel={confirmState.type === "cancel" ? "Yes, Cancel" : "Delete"}
+        danger
+        loading={busy}
+        onConfirm={() => {
+          if (confirmState.type === "cancel") {
+            callBookingAction(confirmState.id, "cancel", { confirmed: true }, "Booking cancelled.");
+          } else {
+            handleDelete(confirmState.id);
+          }
+        }}
+        onCancel={() => setConfirmState((p) => ({ ...p, open: false }))}
+      />
+
+      <ReviewPanel
+        open={Boolean(reviewTarget)}
+        vehicleName={reviewTarget?.vehicle_name || ""}
+        initialRating={reviewTarget?.userReview?.rating || 5}
+        initialReview={reviewTarget?.userReview?.review || ""}
+        loading={busy}
+        onClose={() => setReviewTarget(null)}
+        onSubmit={handleSubmitReview}
+      />
+    </section>
+  );
+}

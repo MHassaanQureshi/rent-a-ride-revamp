@@ -1,0 +1,271 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-white: #FFFFFF;
+  --color-stone: #F6F5F2;
+  --color-border-soft: #E5E7EB;
+  --color-emerald-brand: #0F3D2E;
+  --color-emerald-hover: #0B2E22;
+  --color-emerald-tint: #ECFDF5;
+  --color-charcoal: #14171A;
+  --color-slate-muted: #64748B;
+  --color-status-ok: #059669;
+  --color-status-warn: #D97706;
+  --color-status-bad: #DC2626;
+  --color-ok-tint: #ECFDF5;
+  --color-warn-tint: #FEF3C7;
+  --color-bad-tint: #FEE2E2;
+
+  --color-background: var(--white);
+  --color-foreground: var(--text);
+  --color-card: var(--white);
+  --color-card-foreground: var(--text);
+  --color-popover: var(--white);
+  --color-popover-foreground: var(--text);
+  --color-primary: var(--emerald);
+  --color-primary-foreground: #FFFFFF;
+  --color-secondary: var(--stone);
+  --color-secondary-foreground: var(--text);
+  --color-muted: var(--stone);
+  --color-muted-foreground: var(--muted);
+  --color-accent: var(--emerald-tint);
+  --color-accent-foreground: var(--emerald);
+  --color-destructive: var(--bad);
+  --color-destructive-foreground: #FFFFFF;
+  --color-border: var(--border);
+  --color-input: var(--border);
+  --color-ring: var(--focus);
+
+  --radius-card: 24px;
+  --radius-input: 14px;
+  --radius-pill: 999px;
+
+  --font-display: var(--font-fraunces), "Fraunces", Georgia, serif;
+  --font-body: var(--font-manrope), "Manrope", system-ui, sans-serif;
+  --font-sans: var(--font-manrope), "Manrope", system-ui, sans-serif;
+}
+
+:root {
+  --white: #FFFFFF;
+  --stone: #F6F5F2;
+  --border: #E5E7EB;
+  --glass: rgba(255, 255, 255, 0.88);
+  --emerald: #0F3D2E;
+  --emerald-hover: #0B2E22;
+  --emerald-tint: #ECFDF5;
+  --text: #14171A;
+  --muted: #64748B;
+  --ok: #059669;
+  --warn: #D97706;
+  --bad: #DC2626;
+  --ok-tint: #ECFDF5;
+  --warn-tint: #FEF3C7;
+  --bad-tint: #FEE2E2;
+  --focus: #0F3D2E;
+  --font-display: var(--font-fraunces), "Fraunces", Georgia, serif;
+  --font-body: var(--font-manrope), "Manrope", system-ui, sans-serif;
+  --h1: clamp(2rem, 4.6vw, 4.25rem); /* max 68px desktop */
+  --h2: clamp(1.75rem, 3.4vw, 3rem);
+  --h3: clamp(1.25rem, 1rem + 0.6vw, 1.6rem);
+  --gutter: clamp(16px, 4vw, 48px);
+  --section: clamp(56px, 8vw, 128px);
+  --radius-card: 24px;
+  --radius-input: 14px;
+  --radius-pill: 999px;
+  --shadow-soft: 0 6px 18px rgba(20, 23, 26, 0.05);
+  --shadow-float: 0 12px 30px rgba(20, 23, 26, 0.12);
+  --tabbar-h: 68px;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --background: var(--white);
+  --foreground: var(--text);
+  --input: var(--border);
+  --ring: var(--focus);
+}
+
+@media (max-width: 767px) {
+  :root {
+    --h1: clamp(2rem, 9vw, 2.25rem);
+  }
+}
+
+@media (max-height: 800px) and (min-width: 1024px) {
+  :root {
+    --h1: clamp(2.5rem, 7.2vh, 4rem);
+  }
+}
+
+html {
+  overflow-x: clip;
+  scroll-behavior: smooth;
+  font-family: var(--font-manrope), "Manrope", system-ui, sans-serif;
+  background-color: var(--white);
+}
+
+body {
+  overflow-x: clip;
+  background-color: var(--white);
+  color: var(--text);
+  min-height: 100vh;
+  font-family: var(--font-manrope), "Manrope", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.font-display {
+  font-family: var(--font-fraunces), "Fraunces", Georgia, serif;
+  font-weight: 400;
+}
+
+.showroom-kicker {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.showroom-h1 {
+  font-family: var(--font-fraunces), "Fraunces", Georgia, serif;
+  font-size: var(--h1);
+  font-weight: 400;
+  line-height: 1.06;
+  letter-spacing: -0.02em;
+}
+
+.showroom-h2 {
+  font-family: var(--font-fraunces), "Fraunces", Georgia, serif;
+  font-size: var(--h2);
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: -0.015em;
+}
+
+.showroom-h3 {
+  font-family: var(--font-fraunces), "Fraunces", Georgia, serif;
+  font-size: var(--h3);
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.showroom-card {
+  background-color: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-soft);
+}
+
+.frosted-bar {
+  background-color: var(--glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+/* Mobile bottom spacing helpers */
+.pb-tabbar {
+  padding-bottom: calc(var(--tabbar-h) + 32px + env(safe-area-inset-bottom));
+}
+@media (min-width: 768px) {
+  .pb-tabbar {
+    padding-bottom: 0;
+  }
+}
+
+.pb-sticky-action {
+  padding-bottom: calc(96px + env(safe-area-inset-bottom));
+}
+@media (min-width: 1024px) {
+  .pb-sticky-action {
+    padding-bottom: 4rem;
+  }
+}
+
+/* Header link emerald underline hover */
+.nav-emerald-link {
+  position: relative;
+}
+.nav-emerald-link::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -4px;
+  height: 2px;
+  border-radius: 999px;
+  background-color: var(--emerald);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.22s var(--ease);
+}
+.nav-emerald-link:hover::after,
+.nav-emerald-link:focus-visible::after,
+.nav-emerald-link[data-active="true"]::after {
+  transform: scaleX(1);
+}
+
+/* Why Choose Us desktop row hover */
+.showroom-feature-row {
+  transition: background-color 0.2s var(--ease), transform 0.2s var(--ease);
+}
+.showroom-feature-row .showroom-feature-num {
+  transition: color 0.2s var(--ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  .showroom-feature-row:hover {
+    background-color: var(--stone);
+    transform: translateX(6px);
+  }
+  .showroom-feature-row:hover .showroom-feature-num {
+    color: var(--emerald);
+  }
+}
+
+/* Hide scrollbars cleanly for horizontal pill rows */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Focus visibility */
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Calendar overrides for Clean Showroom theme */
+[data-slot="calendar"] {
+  --rdp-accent-color: #0F3D2E;
+  --rdp-accent-background-color: #0F3D2E;
+}
+[data-slot="calendar"] [data-selected-single="true"],
+[data-slot="calendar"] [data-range-start="true"],
+[data-slot="calendar"] [data-range-end="true"] {
+  background-color: #0F3D2E !important;
+  color: #FFFFFF !important;
+  font-weight: 600;
+  border-radius: 999px;
+}
+[data-slot="calendar"] [data-range-middle="true"] {
+  background-color: #ECFDF5 !important;
+  color: #0F3D2E !important;
+}
+[data-slot="calendar"] button:disabled {
+  text-decoration: line-through;
+  opacity: 0.35;
+}
+
+/* Safety rule: content visible by default; respect reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .showroom-feature-row:hover {
+    transform: none;
+  }
+}

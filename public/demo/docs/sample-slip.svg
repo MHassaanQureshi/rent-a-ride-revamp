@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="520" viewBox="0 0 800 520">
+  <rect width="800" height="520" fill="#F4F1EA" stroke="#111418" stroke-width="4"/>
+  <rect x="0" y="0" width="800" height="76" fill="#0D0F12"/>
+  <text x="36" y="47" font-family="Arial, sans-serif" font-size="24" font-weight="700" fill="#F5C518" letter-spacing="2">RENT A RIDE — DEMO PAYMENT SLIP</text>
+  <text x="36" y="132" font-family="Arial, sans-serif" font-size="16" fill="#5B616B">STATUS</text>
+  <text x="36" y="162" font-family="Arial, sans-serif" font-size="26" font-weight="700" fill="#1F7A4D">50% INITIAL PAYMENT RECEIVED (SAMPLE)</text>
+  <line x1="36" y1="192" x2="764" y2="192" stroke="#D8D2C4" stroke-dasharray="10 8" stroke-width="2"/>
+  <text x="36" y="240" font-family="Arial, sans-serif" font-size="15" fill="#5B616B">REFERENCE</text>
+  <text x="36" y="268" font-family="Courier New, monospace" font-size="22" font-weight="700" fill="#111418">DEMO-SLIP-0001</text>
+  <text x="420" y="240" font-family="Arial, sans-serif" font-size="15" fill="#5B616B">PAYMENT METHOD</text>
+  <text x="420" y="268" font-family="Arial, sans-serif" font-size="22" font-weight="700" fill="#111418">Bank / Online Transfer</text>
+  <line x1="36" y1="308" x2="764" y2="308" stroke="#D8D2C4" stroke-dasharray="10 8" stroke-width="2"/>
+  <rect x="190" y="348" width="420" height="90" rx="6" fill="none" stroke="#C2412D" stroke-width="4" stroke-dasharray="12 6"/>
+  <text x="400" y="402" text-anchor="middle" font-family="Arial, sans-serif" font-size="26" font-weight="700" fill="#C2412D" letter-spacing="3">SAMPLE / DEMO ONLY</text>
+  <text x="400" y="484" text-anchor="middle" font-family="Arial, sans-serif" font-size="13" fill="#5B616B">Generated placeholder for local demo seeding — not a real receipt.</text>
+</svg>
